@@ -6,6 +6,8 @@ iQOO Builders Cup, India Edition · FinTech and Commerce · team Scholar Scribe
 
 ![Tarazu on a real tomato photo and a real shop scale](results/result_c024_HK_SW____Sheung_Wan_______Queen_s_R.png)
 
+[Watch the 45-second demo](https://naivedhya27-cmyk.github.io/tarazu/): the real photos, what Tarazu reads, and the QR.
+
 ## The problem, in official numbers
 
 - 75.5 lakh street vendors have taken over 1.12 crore PM SVANidhi loans worth over Rs 17,800 crore. 55 lakh of them are onboarded digitally, so about 20 lakh are not ([PIB, 30 May 2026](https://pib.gov.in/PressReleasePage.aspx?PRID=2267102)).
@@ -52,8 +54,9 @@ The QR in the examples carries `VENDOR-UPI-ID`, so no one can pay a stranger by 
 
 - Vegetable Image Dataset, Kaggle misrakahmed/vegetable-image-dataset, CC BY-SA 4.0: Ahmed MI, Mamun SM, Asif AUZ. DCNN-based vegetable image classification using transfer learning: a comparative study. ICCCSP 2021, IEEE, pp. 235-243.
 - seven segment display dataset YOLOV5, Kaggle loclaurote/seven-segment-display-dataset-yolov5, CC0 1.0 (shelf price displays, Intermarche Retail France).
-- examples/market_scale_india.jpg: "Weighing Machine In Market", Wikimedia Commons, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Weighing_Machine_In_Market.jpg
-- examples/shop_scale_hong_kong.jpg: "HK SW Sheung Wan Queen's Road West shop QDAMA digital scale November 2020 SS2", Wikimedia Commons, CC BY-SA 4.0.
+- examples/market_scale_india.jpg: "Weighing Machine In Market" by Bhaskaranaidu, Wikimedia Commons, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Weighing_Machine_In_Market.jpg
+- examples/shop_scale_hong_kong.jpg: "HK SW Sheung Wan Queen's Road West shop QDAMA digital scale November 2020 SS2" by MARSOUCHIMDA 2300FA, Wikimedia Commons, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:HK_SW_%E4%B8%8A%E7%92%B0_Sheung_Wan_%E7%9A%87%E5%90%8E%E5%A4%A7%E9%81%93%E8%A5%BF_Queen%27s_Road_West_shop_%E9%8C%A2%E5%A4%A7%E5%AA%BD_QDAMA_digital_scale_November_2020_SS2.jpg
+- docs/ (the demo video page): the video is made from the photos above and the run's own outputs by demo_video.py; video and page CC BY-SA 4.0. Handwriting font: Caveat, SIL Open Font License 1.1.
 - examples/tomato_kaggle_test_1001.jpg: Vegetable Image Dataset test split, CC BY-SA 4.0 (Ahmed et al. 2021).
 - Mandi prices: Agmarknet daily prices, data.gov.in open API (resource 9ef84268-d588-465a-a308-a864a43d0070).
 - Models: timm mobilenetv3_large_100.ra_in1k (Apache 2.0); Qwen3.5-0.8B (Apache 2.0).
