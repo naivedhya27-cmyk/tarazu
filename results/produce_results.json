@@ -1,0 +1,60 @@
+{
+ "task": "produce recognition on real market photos (Tarazu core loop, step 1)",
+ "data": "Kaggle misrakahmed/vegetable-image-dataset, CC BY-SA 4.0, photos taken at farms and markets by the authors (Ahmed et al., ICCCSP 2021)",
+ "backbone": "mobilenetv3_large_100.ra_in1k (timm), frozen; logistic-regression head",
+ "params_million": 4.2,
+ "classes": [
+  "Bean",
+  "Bitter_Gourd",
+  "Bottle_Gourd",
+  "Brinjal",
+  "Broccoli",
+  "Cabbage",
+  "Capsicum",
+  "Carrot",
+  "Cauliflower",
+  "Cucumber",
+  "Papaya",
+  "Potato",
+  "Pumpkin",
+  "Radish",
+  "Tomato"
+ ],
+ "train_n": 15000,
+ "validation_n": 3000,
+ "test_n": 3000,
+ "C": 0.1,
+ "validation_accuracy": 0.999,
+ "test_correct": 2997,
+ "test_accuracy": 0.999,
+ "test_ci95": [
+  0.9971,
+  0.9997
+ ],
+ "per_class_accuracy": {
+  "Bean": 1.0,
+  "Bitter_Gourd": 0.995,
+  "Bottle_Gourd": 1.0,
+  "Brinjal": 1.0,
+  "Broccoli": 0.995,
+  "Cabbage": 0.995,
+  "Capsicum": 1.0,
+  "Carrot": 1.0,
+  "Cauliflower": 1.0,
+  "Cucumber": 1.0,
+  "Papaya": 1.0,
+  "Potato": 1.0,
+  "Pumpkin": 1.0,
+  "Radish": 1.0,
+  "Tomato": 1.0
+ },
+ "confusions": {
+  "Bitter_Gourd->Cucumber": 1,
+  "Broccoli->Cauliflower": 1,
+  "Cabbage->Cauliflower": 1
+ },
+ "cpu_latency_ms_one_photo": 16.1,
+ "cpu_threads": 4,
+ "folded_head_agreement": 1.0,
+ "onnx": "not exported: OnnxExporterError"
+}

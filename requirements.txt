@@ -1,0 +1,7 @@
+torch
+timm
+transformers>=5.17
+pillow
+numpy
+scikit-learn
+qrcode

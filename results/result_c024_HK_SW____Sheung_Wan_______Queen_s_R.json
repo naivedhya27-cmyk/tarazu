@@ -1,0 +1,39 @@
+{
+ "time": "2026-12-11 03:02:20",
+ "scale_photo": "c024_HK_SW____Sheung_Wan_______Queen_s_Road_West_shop_____QDAMA_digital_scale_November_2020_SS2.jpg",
+ "produce_photo": "1001.jpg",
+ "item": "Tomato",
+ "item_confidence": 0.9998250603675842,
+ "scale_raw": {
+  "weight": "1.915",
+  "rate": "0"
+ },
+ "scale_read": {
+  "weight": 1.915,
+  "rate": 0.0,
+  "total": 0.0
+ },
+ "rate": 10,
+ "rate_from": "today's mandi modal price (guide; the vendor sets the selling rate)",
+ "total": 19.15,
+ "check": "total = rate x weight",
+ "payable": true,
+ "mandi": {
+  "commodity": "Tomato",
+  "market": "Bassi APMC",
+  "district": "Jaipur",
+  "date": "10/12/2026",
+  "modal_rs_per_quintal": 1000,
+  "modal_rs_per_kg": 10,
+  "source": "Agmarknet daily prices, data.gov.in resource 9ef84268-d588-465a-a308-a864a43d0070",
+  "from_cache": "mandi_rajasthan_20261211.json"
+ },
+ "upi_link": "upi://pay?pa=VENDOR-UPI-ID&pn=Tarazu%20vendor&am=19.15&cu=INR&tn=Tarazu%20Tomato%201.915%20kg",
+ "speak": "Kul 19.15 rupaye, Tomato 1.915 kilo",
+ "steps": {
+  "produce_s": 3.14,
+  "vlm_load_s": 11.09,
+  "scale_read_s": 8.61
+ },
+ "seconds_total": 25.6
+}
