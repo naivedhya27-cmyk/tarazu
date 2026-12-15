@@ -44,15 +44,19 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_17_X64"
           ./gradlew --no-daemon --stacktrace assembleRelease
 
-      - name: APK and model sizes
+      - name: APK and model sizes, and the permissions each APK asks for
         working-directory: android
         run: |
           ls -l app/build/outputs/apk/debug/ app/build/outputs/apk/release/ || true
+          BT="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
           for f in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk; do
             [ -f "$f" ] || continue
             echo "== $f"
             unzip -lv "$f" > "$RUNNER_TEMP/list.txt"
             sort -k1 -n -r "$RUNNER_TEMP/list.txt" | head -n 10 || true
+            # the merged manifest's own word: a library that adds INTERNET would show here
+            P=$("$BT/aapt2" dump permissions "$f" 2>/dev/null | grep -o "uses-permission: name='[^']*'" | sed "s/uses-permission: name='//;s/'$//" | tr '\n' ' ')
+            echo "RESULT $(basename "$f"): $(stat -c %s "$f") bytes; permissions asked: ${P:-none}"
           done
 
       - name: Upload the APK

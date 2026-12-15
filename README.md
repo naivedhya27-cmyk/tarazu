@@ -1,33 +1,56 @@
 # Tarazu: the street vendor's own phone becomes the cashier at the cart
 
-Point the phone at the cart. Tarazu names the vegetable, reads the vendor's own digital scale, speaks the total, shows a UPI QR for the exact amount, and keeps every sale (UPI or cash) on record for the vendor's next loan. No new hardware. Every model is small enough to run on the phone, offline at the cart.
+Point the phone at the cart. Tarazu names the vegetable, reads the vendor's own digital scale, speaks the total, shows a UPI QR for the exact amount, and keeps every sale, UPI or cash, on record for the vendor's next loan. No new hardware, and Tarazu itself needs no network: the Android app has no internet permission, so every model runs on the phone.
 
 iQOO Builders Cup, India Edition · FinTech and Commerce · team Scholar Scribe
 
 ![Tarazu on a real tomato photo and a real shop scale](results/result_c024_HK_SW____Sheung_Wan_______Queen_s_R.png)
 
-[Watch the 45-second demo](https://naivedhya27-cmyk.github.io/tarazu/): the real photos, what Tarazu reads, and the QR.
+[Watch the 45-second demo of Round 1](https://naivedhya27-cmyk.github.io/tarazu/): the real photos, what Tarazu reads, and the QR.
+
+## Round 2: the app on an Android phone
+
+The app is in [`android/`](android/): Kotlin, CameraX 1.5.3, ONNX Runtime 1.32.0 and ZXing 3.5.4. GitHub Actions builds it on every push to this branch ([`android.yml`](.github/workflows/android.yml)): a debug APK and an R8-shrunk release APK, kept as the run's artifacts.
+
+| Part | Measured |
+|---|---|
+| Release APK | 23.6 MB, arm64-v8a. ONNX Runtime's native library is 13.7 MB of it, compressed. |
+| Produce model | MobileNetV3-Large in ONNX with float16 weights, 8.8 MB. 2,997 of 3,000 held-out market photos named right in the app's own crop and resize, the same as the float32 model; 4.3 ms a photo on one CPU thread of the build runner ([`results/onnx_check.json`](results/onnx_check.json)). |
+| Mandi guide | 5,225 prices of 14 vegetables at 844 mandis, Agmarknet's report of 15 Dec 2026, each mandi placed with the GeoNames gazetteer; 225 KB on the phone, so the nearest mandi is found with no network. |
+
+### One sale
+
+1. The camera names the vegetable once 3 frames in a row agree, each at least 80% sure, 250 ms apart.
+2. The reader reads the scale's display inside the box the vendor drew once. A weight goes in only after 3 steady reads above the cut-off, and the decimal point comes from the vendor's own setting, never from the picture. When no steady read comes for 2.5 s, the app asks the vendor to tilt the phone off the shine.
+3. The vendor's own rate for that vegetable is remembered. The nearest reporting mandi's latest rate shows beside it as a guide, with its date and distance.
+4. The QR carries the exact amount, and the phone says the total in Hindi (in Indian English when the phone has no Hindi voice).
+5. When the UPI credit notice lands, Tarazu marks the sale paid, but only when the amount is the exact total.
+6. Every sale goes into the day book on the phone: item, kg, rate, total, cash or UPI, and the time from named to QR.
+
+### The phone check
+
+A long press on "Month's record" shares one text: the phone's chip, cores and memory; every sale with its time to QR and where its weight came from (read or typed); the model times; the battery and heat, every minute; the voice used; the mandi picked. Round 2's time per sale is measured from it, on a real phone at a real scale.
 
 ## The problem, in official numbers
 
 - 75.5 lakh street vendors have taken over 1.12 crore PM SVANidhi loans worth over Rs 17,800 crore. 55 lakh of them are onboarded digitally, so about 20 lakh are not ([PIB, 30 May 2026](https://pib.gov.in/PressReleasePage.aspx?PRID=2267102)).
 - The scheme pays for a digital record: cashback up to Rs 1,600 a year, and a UPI-linked RuPay credit card up to Rs 30,000 once the second loan is repaid (same release).
 - At the cart the vendor works out weight times rate in the rush. The customer types the amount into a static QR, which invites wrong amounts and fake payment screenshots ([Times of India, 14 Oct 2025](https://timesofindia.indiatimes.com/city/lucknow/man-cheats-vendor-with-fake-upi-sms/articleshow/124536382.cms)).
-- Vendors rent a speaker just to hear a payment land: Google Pay's SoundPod costs Rs 499 plus Rs 125 a month, or Rs 1,499 a year ([Google Pay help](https://support.google.com/pay-offline-merchants/answer/15593560)). Paytm alone reports 1.37 crore merchant device subscriptions ([Q2 FY26 earnings release](https://paytm.com/document/ir/financial-results/Earnings-Release_FY26-Q2-INR.pdf)).
+- Vendors rent a speaker just to hear a payment land: Google Pay's SoundPod costs Rs 499 plus Rs 125 a month, or Rs 1,499 a year ([Google Pay help](https://support.google.com/pay-offline-merchants/answer/15593560)). Paytm alone has its Soundbox at 1.57 crore storefronts on subscription ([Q1 FY27 datapack, 20 Jul 2026](https://paytm.com/document/ir/financial-results/fy2026-27/Paytm_Q1_FY27_Agent_Datapack.md)).
 - Cash sales leave no record at all.
 
 ## What the phone does
 
 | Phone part | At the cart |
 |---|---|
-| Camera | names the produce; reads the scale's display: the weight, and the rate and total on price-computing scales |
-| On-device AI | a 4.2 M-parameter produce model and a small Qwen3.5 vision-language model, both offline |
-| Microphone | the vendor says the day's rates once ("tamatar chalis rupaye kilo") |
-| Speaker | says the total, then "payment received" |
-| Notifications | hear the UPI credit land and mark the sale paid |
+| Camera | names the produce; reads the weight off the scale's display |
+| On-device AI | the produce model and the digit reader, both in ONNX Runtime, offline |
+| Location, approximate | the nearest reporting mandi's latest rate, as a guide beside the vendor's own |
+| Speaker | says the total, then "payment received", in Hindi |
+| Notifications | hear the UPI credit land and mark the sale paid when the amount is exact |
 | Screen | the exact-amount UPI QR, the day's and the month's sales record |
 
-## Results on real photos (laptop CPU, zero spend)
+## Round 1 results on real photos (laptop CPU, zero spend)
 
 | Step | Real input | Result |
 |---|---|---|
@@ -36,19 +59,13 @@ iQOO Builders Cup, India Edition · FinTech and Commerce · team Scholar Scribe
 | Scale reading, Qwen3.5-0.8B | 5 real shop and market scales (Wikimedia Commons) | 4 of 5 weights read exactly |
 | Whole loop | a real tomato photo and a real fruit-and-vegetable scale photo (picture above) | Tomato (100%), 1.915 kg read off the scale, today's Agmarknet mandi rate Rs 10.00/kg (Bassi APMC, 10/12/2026), total Rs 19.15, exact-amount UPI QR; 25.6 s on a laptop CPU |
 
-## See it in 30 seconds
+## The Round 1 pipeline in 30 seconds
 
 1. Look at the picture at the top. The tomato is a held-out photo from the Vegetable Image Dataset; the scale is a real fruit-and-vegetable checkout scale (Wikimedia Commons, CC BY-SA 4.0).
 2. Tarazu named the tomato, read the weight off the scale's own display, took today's official mandi rate for tomato in Rajasthan (Agmarknet, the vendor's own rate replaces it in the app), and made the UPI QR for that exact amount.
 3. To run it yourself: `pip install -r requirements.txt`, then `python tarazu.py --scale examples/shop_scale_hong_kong.jpg --produce examples/tomato_kaggle_test_1001.jpg --mandi-cache examples/mandi_rajasthan_20261211.json`. For a price-computing scale that shows rate and total too, try `--scale examples/market_scale_india.jpg`: Tarazu checks rate times weight against the scale's own total and asks the vendor to confirm when they disagree.
 
 The QR in the examples carries `VENDOR-UPI-ID`, so no one can pay a stranger by mistake. The vendor's own UPI ID goes in `--vpa`.
-
-## On the iQOO 16
-
-- The iQOO 16 runs a Snapdragon 8 Elite Extreme Gen 6 with 12 or 16 GB RAM ([GSMArena](https://www.gsmarena.com/vivo_iqoo_16_5g-14976.php)). Qualcomm AI Hub already lists Qwen3.5-0.8B and 2B for Snapdragon phones, the Samsung Galaxy S25 and S26 ([AI Hub](https://aihub.qualcomm.com/models/qwen3_5_0_8b)), so the scale reader is made for a Snapdragon phone's NPU.
-- The produce model is MobileNetV3-Large with a 15-class head. It runs every frame. The vision-language model runs only when the scale reading is steady, to save battery and heat.
-- The Android app we build in Round 2 uses CameraX for the stand-mounted camera, on-device speech for rates, TextToSpeech for totals, a notification listener for payment alerts, and a UPI intent for the exact-amount QR. Only the payment itself needs the network.
 
 ## Sources and licences
 
@@ -58,7 +75,7 @@ The QR in the examples carries `VENDOR-UPI-ID`, so no one can pay a stranger by 
 - examples/shop_scale_hong_kong.jpg: "HK SW Sheung Wan Queen's Road West shop QDAMA digital scale November 2020 SS2" by MARSOUCHIMDA 2300FA, Wikimedia Commons, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:HK_SW_%E4%B8%8A%E7%92%B0_Sheung_Wan_%E7%9A%87%E5%90%8E%E5%A4%A7%E9%81%93%E8%A5%BF_Queen%27s_Road_West_shop_%E9%8C%A2%E5%A4%A7%E5%AA%BD_QDAMA_digital_scale_November_2020_SS2.jpg
 - docs/ (the demo video page): the video is made from the photos above and the run's own outputs by demo_video.py; video and page CC BY-SA 4.0. Handwriting font: Caveat, SIL Open Font License 1.1.
 - examples/tomato_kaggle_test_1001.jpg: Vegetable Image Dataset test split, CC BY-SA 4.0 (Ahmed et al. 2021).
-- Mandi prices: Agmarknet daily prices, data.gov.in open API (resource 9ef84268-d588-465a-a308-a864a43d0070).
-- Models: timm mobilenetv3_large_100.ra_in1k (Apache 2.0); Qwen3.5-0.8B (Apache 2.0).
+- Mandi prices: Agmarknet daily prices, data.gov.in open API (resource 9ef84268-d588-465a-a308-a864a43d0070). Mandi places: GeoNames India gazetteer (geonames.org), CC BY 4.0.
+- Models: timm mobilenetv3_large_100.ra_in1k (Apache 2.0); Qwen3.5-0.8B (Apache 2.0), Round 1 only. The scale reader is YOLO11n trained with Ultralytics from its COCO weights; Ultralytics is AGPL-3.0, so the trained reader file (android/app/src/main/assets/sevenseg_reader.onnx) is shared under AGPL-3.0.
+- App libraries: ONNX Runtime (MIT), CameraX and AndroidX (Apache 2.0), ZXing (Apache 2.0).
 - Our code: MIT licence.
-
