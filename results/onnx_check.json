@@ -23,6 +23,7 @@
  "threads": 4,
  "calibration_train_photos": 210,
  "int8_note": "",
+ "fp16w_note": "64 weight tensors held in float16, 0 kept in float32 (out of float16 range)",
  "ort_version": "1.32.0",
  "torch_version": "2.15.0+cpu",
  "timm_version": "1.0.32",
@@ -46,9 +47,9 @@
    "test/Broccoli/1177.jpg -> Cauliflower",
    "test/Cabbage/1101.jpg -> Cauliflower"
   ],
-  "seconds": 91.8,
-  "ms_median50_threads_1": 4.19,
-  "ms_median50_threads_4": 5.45,
+  "seconds": 98.7,
+  "ms_median50_threads_1": 4.3,
+  "ms_median50_threads_4": 5.49,
   "pass": true
  },
  "int8": {
@@ -222,10 +223,35 @@
    "test/Papaya/1400.jpg -> Brinjal",
    "test/Potato/1092.jpg -> Capsicum"
   ],
-  "seconds": 104.2,
-  "ms_median50_threads_1": 5.92,
-  "ms_median50_threads_4": 4.23,
+  "seconds": 106.6,
+  "ms_median50_threads_1": 5.95,
+  "ms_median50_threads_4": 4.22,
   "pass": false
  },
- "ship": "produce_mnv3.onnx"
+ "fp16w": {
+  "file": "produce_mnv3_fp16w.onnx",
+  "mb": 8.83,
+  "opset": 18,
+  "test_n": 3000,
+  "timm_geometry_correct": 2997,
+  "app_geometry_correct": 2997,
+  "agree_with_torch_predictions": 3000,
+  "app_vs_timm_same_class": 3000,
+  "max_abs_prob_diff_vs_torch_first64": 0.002458,
+  "wrong_timm_geometry": [
+   "test/Bitter_Gourd/1326.jpg -> Cucumber",
+   "test/Broccoli/1177.jpg -> Cauliflower",
+   "test/Cabbage/1101.jpg -> Cauliflower"
+  ],
+  "wrong_app_geometry": [
+   "test/Bitter_Gourd/1326.jpg -> Cucumber",
+   "test/Broccoli/1177.jpg -> Cauliflower",
+   "test/Cabbage/1101.jpg -> Cauliflower"
+  ],
+  "seconds": 90.4,
+  "ms_median50_threads_1": 4.28,
+  "ms_median50_threads_4": 5.96,
+  "pass": true
+ },
+ "ship": "produce_mnv3_fp16w.onnx"
 }

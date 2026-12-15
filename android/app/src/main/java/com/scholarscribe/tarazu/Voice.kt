@@ -10,6 +10,9 @@ class Voice(ctx: Context) : TextToSpeech.OnInitListener {
     private var ready = false
     var hindi = false
         private set
+    /** Totals the phone's speech engine took to speak (for the phone check). */
+    var said = 0
+        private set
 
     override fun onInit(status: Int) {
         if (status != TextToSpeech.SUCCESS) return
@@ -22,10 +25,11 @@ class Voice(ctx: Context) : TextToSpeech.OnInitListener {
     fun total(rupees: Double) {
         val r = rupees.toLong()
         val p = Math.round((rupees - r) * 100)
-        say(
+        val ok = say(
             if (hindi) "कुल $r रुपये" + (if (p > 0) " $p पैसे" else "")
             else "Total $r rupees" + (if (p > 0) " $p paise" else "")
         )
+        if (ok) said++
     }
 
     fun paid(rupees: Double) {
@@ -33,8 +37,13 @@ class Voice(ctx: Context) : TextToSpeech.OnInitListener {
         say(if (hindi) "$r रुपये का पेमेंट मिल गया" else "Payment of $r rupees received")
     }
 
-    fun say(s: String) {
-        if (ready) tts.speak(s, TextToSpeech.QUEUE_FLUSH, null, "tarazu")
+    fun say(s: String): Boolean = ready && tts.speak(s, TextToSpeech.QUEUE_FLUSH, null, "tarazu") == TextToSpeech.SUCCESS
+
+    /** The voice in use, for the phone check. */
+    fun lang(): String = when {
+        !ready -> "not ready"
+        hindi -> "Hindi (hi-IN)"
+        else -> "Indian English (en-IN): the phone has no Hindi voice"
     }
 
     fun close() {

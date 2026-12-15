@@ -26,4 +26,5 @@
     <string name="decimals_hint">आपके तराज़ू पर दशमलव के बाद अंक (आमतौर पर 3)</string>
     <string name="check_share">फ़ोन जाँच: बिक्री और बैटरी का रिकॉर्ड भेजें</string>
     <string name="mandi_near_fmt">मंडी भाव Rs %1$.2f/किलो (%2$s, %3$s, %4$.0f किमी दूर)</string>
+    <string name="tilt_hint">तराज़ू का अंक साफ़ नहीं दिख रहा: फ़ोन थोड़ा तिरछा करें ताकि डिस्प्ले से चमक हटे, या वज़न लिख दें</string>
 </resources>

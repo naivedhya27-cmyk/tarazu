@@ -83,6 +83,8 @@ class MainActivity : AppCompatActivity() {
     private var lastFrameMs = 0L
     private var shownTotal = 0.0
     private var saleStartMs = 0L
+    /** When the display reader last gave a steady weight (3 frames the same, each sure enough). */
+    private var lastSteadyMs = 0L
     private var msToQr = 0L
     /** The weight text the display reader last put in the box; a sale whose box still holds it was weighed by the reader. */
     private var autoWeight: String? = null
@@ -291,12 +293,24 @@ class MainActivity : AppCompatActivity() {
         recompute()
     }
 
-    /** A weight read the same, sure enough, in 3 frames in a row goes into the weight box, unless the vendor is typing there. */
+    /**
+     * A weight read the same, sure enough, in 3 frames in a row goes into the weight box, unless the vendor is typing there. Glare is
+     * what hides segments most (Low et al. 2024: 81.82% exact under glare against 93.18% in good light), so when the produce is named,
+     * the box is empty and no steady read has come for NO_READ_HINT_MS, the vendor is asked to tilt the phone off the shine.
+     */
     private fun showRead(w: ScaleReader.Read, digits: String?) {
         readerMs.addLast(w.ms)
         while (readerMs.size > 20) readerMs.removeFirst()
         showSpeed()
-        if (digits == null || weightIn.hasFocus()) return
+        val now = System.currentTimeMillis()
+        if (digits == null) {
+            if (item != null && saleStartMs > 0 && weightIn.text.isNullOrEmpty() && !weightIn.hasFocus() &&
+                now - maxOf(lastSteadyMs, saleStartMs) > NO_READ_HINT_MS
+            ) statusText.setText(R.string.tilt_hint)
+            return
+        }
+        lastSteadyMs = now
+        if (weightIn.hasFocus()) return
         val kg = ScaleReader.kg(digits, decimals) ?: return
         if (kg <= 0.0 || kg > MAX_KG) return
         val s = String.format(Locale.US, "%." + decimals + "f", kg)
@@ -348,7 +362,7 @@ class MainActivity : AppCompatActivity() {
     private fun paymentSeen(amount: Double) {
         if (shownTotal > 0 && abs(amount - shownTotal) < 0.005) {
             voice.paid(amount)
-            record("upi")
+            record("upi_heard")
         } else {
             statusText.text = getString(R.string.other_payment, amount)
         }
@@ -367,7 +381,7 @@ class MainActivity : AppCompatActivity() {
         val guide = if (g == null) "" else g.market + " " + g.date + (g.km?.let { String.format(Locale.US, " %.0f km", it) } ?: "")
         ledger.add(item ?: "", kg, rate, shownTotal, mode, msToQr, source, auto ?: "", median(recentMs), median(readerMs), Health.now(this), guide)
         item?.let { if (rate > 0) Prefs.setRate(this, it, rate) }
-        statusText.text = getString(if (mode == "upi") R.string.saved_upi else R.string.saved_cash, shownTotal)
+        statusText.text = getString(if (mode.startsWith("upi")) R.string.saved_upi else R.string.saved_cash, shownTotal)
         main.removeCallbacks(speakTotal)
         shownTotal = 0.0
         saleStartMs = 0
@@ -395,11 +409,11 @@ class MainActivity : AppCompatActivity() {
         val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL else Build.HARDWARE
         val head = String.format(
             Locale.US, "Tarazu phone check %s\nphone %s %s, Android %s (SDK %d), %s, %d cores, %.1f GB RAM\n" +
-                "produce model %s, display reader %s, location %s, %d mandis on the map\n%s\n",
+                "produce model %s, display reader %s, location %s, %d mandis on the map\nvoice %s, %d totals spoken\n%s\n",
             SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date()), Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE,
             Build.VERSION.SDK_INT, soc, Runtime.getRuntime().availableProcessors(), mem.totalMem / 1e9,
             if (model != null) "on" else "off", if (reader != null) "on" else "off", if (hereLat != null) "known" else "unknown",
-            mandi.size, ledger.check()
+            mandi.size, voice.lang(), voice.said, ledger.check()
         )
         val text = head + "\nledger.csv\n" + ledger.text() + "\nhealth.csv\n" + health.text()
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "Tarazu phone check").putExtra(Intent.EXTRA_TEXT, text)
@@ -444,5 +458,6 @@ class MainActivity : AppCompatActivity() {
         /** The lowest digit score a weight read may have; set from the valid displays only (results/reader_results.json). */
         private const val READ_CUTOFF = 0.50f
         private const val MAX_KG = 60.0
+        private const val NO_READ_HINT_MS = 2500L
     }
 }

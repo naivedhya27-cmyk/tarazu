@@ -48,7 +48,7 @@ class Ledger(ctx: Context) {
             val rs = c[4].toDoubleOrNull() ?: 0.0
             if (c[0].startsWith(month)) {
                 ms++; mr += rs
-                if (c[5] == "upi") mu += rs
+                if (c[5].startsWith("upi")) mu += rs   // "upi" pressed, "upi_heard" matched from the payment app's notification
             }
             if (c[0].startsWith(day)) {
                 ds++; dr += rs
@@ -69,8 +69,9 @@ class Ledger(ctx: Context) {
             else -> (ms[ms.size / 2 - 1] + ms[ms.size / 2]) / 2
         }
         val read = rows.count { it[7] == "read" }
-        return String.format(Locale.US, "sales %d; median ms_to_qr %d over %d timed (target 3000); weights read off the display %d of %d",
-            rows.size, med, ms.size, read, rows.size)
+        val heard = rows.count { it[5] == "upi_heard" }
+        return String.format(Locale.US, "sales %d; median ms_to_qr %d over %d timed (target 3000); weights read off the display %d of %d; " +
+            "UPI credits heard and matched to the total %d", rows.size, med, ms.size, read, rows.size, heard)
     }
 
     private fun now(fmt: String) = SimpleDateFormat(fmt, Locale.US).format(Date())
