@@ -1,0 +1,23 @@
+file,split,truth_dataset,read_run_49551867277,conf,display_shows,audited_truth,cause,seen,note
+duaxikuokb_jpg.rf.498f923e5494800ff2b98618e97896ca.jpg,test,160,1610,0.45,16.10,1610,truth_rule,photo + label file,all four digits are labelled (1 6 1 0); the 60% height rule that makes the truth kept the small 0 (h 0.106 of 0.154) and dropped the small 1 (h 0.087)
+fykserveiz_jpg.rf.62cb6af1fe6cf19561396f08acc05cfb.jpg,test,6,1,0.50,unreadable,,blur,sheet tile,motion blur over the whole label
+hvyucpvwql_jpg.rf.9bf624a0c2e5780a2578db376ad4199e.jpg,test,2,21,0.70,2 and digits beyond the photo edge,,cut_off,photo,the big 2 sits at the right edge; the decimals fall outside the photo and the reader made a 1 of their edge
+lnesmxscjd_jpg.rf.4c7f60314103cfd75754256f59af9f35.jpg,test,600,66,0.33,6.00,,digit_misread,sheet tile,the small 00 read as one 6
+pvhgjfnrbk_jpg.rf.d7122104fce7b73e5e1475304ce0412f.jpg,test,8,23,0.87,unreadable,,blur,sheet tile,steep angle and blur
+pvtxeradiw_jpg.rf.036be99acf33f986db881732c938e3fc.jpg,test,733,184,0.81,1.84 and 7.33,,two_numbers,photo + label file,only the yellow unit price is labelled (7 3 3); the reader took the big price 1.84 that has no label
+pytpafjfrm_jpg.rf.9233acc72fd198210f5cf0bc48382dae.jpg,test,20,201,0.69,2.0 and a partly lit digit,,unclear,photo,the third digit is partly lit and not labelled
+wldvxxmphj_jpg.rf.922d0d2842ccd6ebab5e0857d0b60c64.jpg,test,2,214,0.82,2.14,214,label_incomplete,photo + label file,only the big 2 is labelled; the small 14 beside it are not
+yjwgijbvfx_jpg.rf.d0c33f28b9c9f9efa1aab4fe51703218.jpg,test,333,338,0.61,unreadable,,blur,sheet tile,motion blur
+ziopylcomb_jpg.rf.4545320a1f42b74a082af5bb942252cc.jpg,test,203,209,0.70,2.03,,digit_misread,photo + 4x zoom,the last digit has no top-left segment: a 3 as labelled; the reader read 9
+alpkjseqfn_jpg.rf.2b53e7669a40501e9732640fb6e2d4cf.jpg,valid,52,524,0.40,5.2 and an unlabelled third digit,,unclear,photo + 3x zoom,two digits labelled of three shown; the blurred third digit does not settle as 4
+bqcsminbit_jpg.rf.2bb29234ecb50c86b685afdeb04a1f18.jpg,valid,2,21,0.77,2 and digits beyond the photo edge,,cut_off,photo,blurred; the big 2 sits at the right edge and the rest falls outside the photo
+ffpuzkeynj_jpg.rf.e6f265522bbbd16dc3738a5978a1b51b.jpg,valid,334,304,0.77,3.04,304,label_slip,photo + 4x zoom,the middle digit has both left and right bars and no middle bar: a 0 labelled 3
+fpfgjrkxoi_jpg.rf.74677e57033cb6872497cd52521f3cfb.jpg,valid,126,226,0.83,2.26,226,label_slip,photo,the first big digit is a plain 2 labelled 1
+mpfelboaeg_jpg.rf.ffdf1ade72d1e8e9f33d7d7f4ba35eca.jpg,valid,8,88,0.33,unreadable,,blur,sheet tile,motion blur and dark
+ruimcfswiu_jpg.rf.c979ce2e19055374f78eb27c2371dbc8.jpg,valid,043,143,0.72,1.43,143,label_slip,photo + 3x zoom,the first big digit is one bar at the right of its cell with no left bar and no top or bottom bar: a 1 labelled 0
+sghuizjoke_jpg.rf.1f6a4eda60b89d67cf72ba16dfcd51d8.jpg,valid,133,132,0.83,1.3 and a blurred digit,,blur,photo + 4x zoom,the last digit is too blurred to tell 2 from 3
+sxvalzacvf_jpg.rf.297b900c0715c3307cc000b6ed88c490.jpg,valid,177,173,0.82,1.73 and 1.73 per piece,173,label_slip,photo + label file,the big price 1.73 is labelled 1 7 7; the same label's yellow unit price for its one piece is labelled 1 7 3
+tcsbvzywoo_jpg.rf.34893134d3f7ffe7eb766ed6247e2288.jpg,valid,694,3,0.79,69.4 and a big price cut at the edge,,two_numbers,sheet tile + label file,the truth is the yellow unit price; the reader read one digit of the big price cut by the right edge
+xgxwsjpkzc_jpg.rf.0d3b80e20a391a06262db21392f910ff.jpg,valid,138,139,0.83,1.39,139,label_slip,photo + 4x zoom,the last digit has a top-left bar and no bottom-left bar: a 9 labelled 8
+xsluqpfrch_jpg.rf.0e50df557804bd6bc31060df91b61103.jpg,valid,104,110,0.53,unreadable,,blur,sheet tile,dark and blurred
+xyddhsrwqr_jpg.rf.6338a1ce168d4bf87ca027b3e0ec2d32.jpg,valid,2556,6,0.47,25.56 and a big price cut at the edge,,two_numbers,sheet tile + label file,the truth is the yellow unit price; the reader read one digit of the big price cut by the right edge

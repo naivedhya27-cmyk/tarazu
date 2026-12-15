@@ -455,8 +455,11 @@ class MainActivity : AppCompatActivity() {
         private const val FRAME_GAP_MS = 250L
         private const val SPEAK_AFTER_MS = 900L
         private const val HEALTH_EVERY_MS = 60_000L
-        /** The lowest digit score a weight read may have; set from the valid displays only (results/reader_results.json). */
-        private const val READ_CUTOFF = 0.50f
+        /**
+         * The lowest digit score a weight read may have, set from the 135 valid displays alone in the app's own crop (fitted into 0.65
+         * of the board): the 10% least sure valid reads refused, 0.7502 and 0.7470 with the box widened by 0.10 and 0.25.
+         */
+        private const val READ_CUTOFF = 0.75f
         private const val MAX_KG = 60.0
         private const val NO_READ_HINT_MS = 2500L
     }

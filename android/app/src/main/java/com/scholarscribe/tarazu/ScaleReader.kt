@@ -14,9 +14,10 @@ import java.nio.FloatBuffer
 
 /**
  * The scale display reader on the phone: a small seven-segment digit detector (YOLO11n, trained on real shop displays), one ONNX file
- * in assets. It reads the box the vendor drew around the scale's display: the crop is turned upright and fitted into 320 x 320 with
- * grey bars (its shape kept), RGB in 0..1. A read is the digits of the largest number, left to right; its confidence is the lowest
- * digit score in it. The weight is those digits with the scale's own number of decimals (3 on most shop scales: 1915 -> 1.915 kg).
+ * in assets. It reads the box the vendor drew around the scale's display: the crop is turned upright and fitted into FIT of the
+ * 320 x 320 board, grey all round (its shape kept), RGB in 0..1. A read is the digits of the largest number, left to right; its
+ * confidence is the lowest digit score in it. The weight is those digits with the scale's own number of decimals (3 on most shop
+ * scales: 1915 -> 1.915 kg).
  */
 class ScaleReader(ctx: Context) : AutoCloseable {
     data class Read(val digits: String, val conf: Float, val ms: Long)
@@ -42,7 +43,7 @@ class ScaleReader(ctx: Context) : AutoCloseable {
     fun read(frame: Bitmap, rotation: Int, roi: RectF): Read {
         val t0 = System.nanoTime()
         val crop = uprightCrop(frame, rotation, roi)
-        val s = minOf(SIZE.toFloat() / crop.width, SIZE.toFloat() / crop.height)
+        val s = minOf(FIT * SIZE / crop.width, FIT * SIZE / crop.height)
         val w = crop.width * s
         val h = crop.height * s
         place.set((SIZE - w) / 2f, (SIZE - h) / 2f, (SIZE + w) / 2f, (SIZE + h) / 2f)
@@ -110,6 +111,13 @@ class ScaleReader(ctx: Context) : AutoCloseable {
 
     companion object {
         const val SIZE = 320
+
+        /**
+         * The share of the board the crop is fitted into. Chosen on the 135 valid displays alone, in this crop geometry: 130 of 135
+         * exact at 0.65 against 125 when the crop filled the board (box widened by 0.10; 131 against 127 at 0.25). The 69 test
+         * displays, kept out of the choice: 61 and 58 of 69 exact at 0.65, against 56 and 56 at 1.0.
+         */
+        const val FIT = 0.65f
         const val MODEL = "sevenseg_reader.onnx"
         const val LABELS = "sevenseg_labels.txt"
         const val CONF = 0.25f

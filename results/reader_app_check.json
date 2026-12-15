@@ -1,0 +1,68 @@
+{
+ "n": 204,
+ "onnx": "sevenseg_reader.onnx",
+ "onnx_mb": 10.55,
+ "cutoff": 0.7686,
+ "seconds": 36.2,
+ "geometries": {
+  "stretched": {
+   "exact": 182,
+   "exact_pct": 89.22,
+   "ms_median": 26.4,
+   "accepted": 179,
+   "accepted_exact": 169,
+   "accepted_wrong": 10
+  },
+  "box_0.10_fit0.65": {
+   "exact": 187,
+   "exact_pct": 91.67,
+   "ms_median": 26.4,
+   "accepted": 174,
+   "accepted_exact": 167,
+   "accepted_wrong": 7
+  },
+  "box_0.25_fit0.65": {
+   "exact": 185,
+   "exact_pct": 90.69,
+   "ms_median": 26.0,
+   "accepted": 173,
+   "accepted_exact": 165,
+   "accepted_wrong": 8
+  },
+  "stretched fp16w": {
+   "exact": 182,
+   "exact_pct": 89.22,
+   "ms_median": 26.4,
+   "accepted": 179,
+   "accepted_exact": 169,
+   "accepted_wrong": 10
+  },
+  "box_0.10_fit0.65 fp16w": {
+   "exact": 187,
+   "exact_pct": 91.67,
+   "ms_median": 26.0,
+   "accepted": 174,
+   "accepted_exact": 167,
+   "accepted_wrong": 7
+  },
+  "box_0.25_fit0.65 fp16w": {
+   "exact": 185,
+   "exact_pct": 90.69,
+   "ms_median": 26.1,
+   "accepted": 173,
+   "accepted_exact": 165,
+   "accepted_wrong": 8
+  }
+ },
+ "fp16w": "sevenseg_reader_fp16w.onnx",
+ "fp16w_mb": 5.37,
+ "fp16w_note": "88 weight tensors in float16, 0 kept in float32",
+ "fp16w_same_reads": 612,
+ "fp16w_reads": 612,
+ "fp16w_max_conf_gap": 0.0199,
+ "ci_check": {
+  "files_in_ci": 204,
+  "same_read_as_ci": 204,
+  "ci_exact": 182
+ }
+}
