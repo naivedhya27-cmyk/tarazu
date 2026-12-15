@@ -35,4 +35,5 @@
     <string name="display_box">Scale display (draw a box with one finger)</string>
     <string name="reader_off">Weight, kg (type it)</string>
     <string name="decimals_hint">Digits after the point on your scale (usually 3)</string>
+    <string name="check_share">Phone check: send the sales and battery log</string>
 </resources>

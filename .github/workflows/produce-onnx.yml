@@ -49,6 +49,7 @@ jobs:
           path: |
             ${{ runner.temp }}/out/produce_mnv3.onnx
             ${{ runner.temp }}/out/produce_mnv3_int8.onnx
+            ${{ runner.temp }}/out/produce_mnv3_fp16w.onnx
             ${{ runner.temp }}/out/labels.txt
             ${{ runner.temp }}/out/onnx_check.json
           if-no-files-found: warn

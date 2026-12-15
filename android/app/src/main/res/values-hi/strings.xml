@@ -24,4 +24,5 @@
     <string name="display_box">तराज़ू का डिस्प्ले (एक उंगली से बॉक्स बनाएं)</string>
     <string name="reader_off">वज़न, किलो (लिखें)</string>
     <string name="decimals_hint">आपके तराज़ू पर दशमलव के बाद अंक (आमतौर पर 3)</string>
+    <string name="check_share">फ़ोन जाँच: बिक्री और बैटरी का रिकॉर्ड भेजें</string>
 </resources>

@@ -1,9 +1,11 @@
 package com.scholarscribe.tarazu
 
 import android.Manifest
+import android.app.ActivityManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.RectF
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -34,6 +36,8 @@ import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -65,6 +69,7 @@ class MainActivity : AppCompatActivity() {
     private val readerMs = ArrayDeque<Long>()
     private lateinit var voice: Voice
     private lateinit var ledger: Ledger
+    private lateinit var health: HealthLog
     private lateinit var mandi: MandiRates
     private val camExec: ExecutorService = Executors.newSingleThreadExecutor()
     private val stable = StableLabel(need = 3, minProb = 0.80f)
@@ -76,7 +81,15 @@ class MainActivity : AppCompatActivity() {
     private var shownTotal = 0.0
     private var saleStartMs = 0L
     private var msToQr = 0L
+    /** The weight text the display reader last put in the box; a sale whose box still holds it was weighed by the reader. */
+    private var autoWeight: String? = null
     private val speakTotal = Runnable { if (shownTotal > 0) voice.total(shownTotal) }
+    private val healthTick = object : Runnable {
+        override fun run() {
+            health.add(Health.now(this@MainActivity), median(recentMs), median(readerMs))
+            main.postDelayed(this, HEALTH_EVERY_MS)
+        }
+    }
 
     private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) startCamera() else statusText.setText(R.string.need_camera)
@@ -103,6 +116,7 @@ class MainActivity : AppCompatActivity() {
 
         voice = Voice(this)
         ledger = Ledger(this)
+        health = HealthLog(this)
         mandi = MandiRates.load(this)
         model = try {
             ProduceModel(this)
@@ -137,13 +151,26 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnUpi).setOnClickListener { record("upi") }
         findViewById<Button>(R.id.btnSetup).setOnClickListener { setupDialog() }
         findViewById<Button>(R.id.btnAlerts).setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-        findViewById<Button>(R.id.btnShare).setOnClickListener { shareMonth() }
+        val share = findViewById<Button>(R.id.btnShare)
+        share.setOnClickListener { shareMonth() }
+        share.setOnLongClickListener { shareCheck(); true }
         PaymentListener.onPayment = { amount -> runOnUiThread { paymentSeen(amount) } }
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera()
         else askCamera.launch(Manifest.permission.CAMERA)
         if (Prefs.vpa(this).isEmpty()) setupDialog()
         showDay()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        main.removeCallbacks(healthTick)
+        main.post(healthTick)
+    }
+
+    override fun onPause() {
+        main.removeCallbacks(healthTick)
+        super.onPause()
     }
 
     private fun startCamera() {
@@ -221,13 +248,20 @@ class MainActivity : AppCompatActivity() {
         val kg = ScaleReader.kg(digits, decimals) ?: return
         if (kg <= 0.0 || kg > MAX_KG) return
         val s = String.format(Locale.US, "%." + decimals + "f", kg)
-        if (weightIn.text.toString() != s) weightIn.setText(s)
+        if (weightIn.text.toString() != s) {
+            autoWeight = s
+            weightIn.setText(s)
+        }
+    }
+
+    private fun median(q: ArrayDeque<Long>): Long {
+        if (q.isEmpty()) return 0L
+        val s = q.sorted()
+        return if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2
     }
 
     private fun showSpeed() {
-        val p = if (recentMs.isEmpty()) 0L else recentMs.sorted()[recentMs.size / 2]
-        val d = if (readerMs.isEmpty()) 0L else readerMs.sorted()[readerMs.size / 2]
-        speedText.text = getString(R.string.speed2_fmt, p, d)
+        speedText.text = getString(R.string.speed2_fmt, median(recentMs), median(readerMs))
     }
 
     private fun recompute() {
@@ -272,15 +306,19 @@ class MainActivity : AppCompatActivity() {
         if (shownTotal <= 0) {
             Toast.makeText(this, R.string.nothing_to_record, Toast.LENGTH_SHORT).show(); return
         }
-        val kg = weightIn.text.toString().toDoubleOrNull() ?: 0.0
+        val typed = weightIn.text.toString()
+        val kg = typed.toDoubleOrNull() ?: 0.0
         val rate = rateIn.text.toString().toDoubleOrNull() ?: 0.0
-        ledger.add(item ?: "", kg, rate, shownTotal, mode, msToQr)
+        val auto = autoWeight
+        val source = if (auto != null && typed == auto) "read" else "typed"
+        ledger.add(item ?: "", kg, rate, shownTotal, mode, msToQr, source, auto ?: "", median(recentMs), median(readerMs), Health.now(this))
         item?.let { if (rate > 0) Prefs.setRate(this, it, rate) }
         statusText.text = getString(if (mode == "upi") R.string.saved_upi else R.string.saved_cash, shownTotal)
         main.removeCallbacks(speakTotal)
         shownTotal = 0.0
         saleStartMs = 0
         item = null
+        autoWeight = null
         weightIn.setText("")
         qrView.setImageDrawable(null)
         showDay()
@@ -295,6 +333,21 @@ class MainActivity : AppCompatActivity() {
         val s = ledger.sums()
         val text = getString(R.string.month_share, Prefs.name(this).ifEmpty { "Vendor" }, s.month, s.monthSales, s.monthRs, s.monthUpiRs, s.monthRs - s.monthUpiRs)
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), getString(R.string.share)))
+    }
+
+    /** The phone check (a long press on the month's record): the phone, the summary, every sale row and the battery and heat log, as one text. */
+    private fun shareCheck() {
+        val mem = ActivityManager.MemoryInfo().also { (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }
+        val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL else Build.HARDWARE
+        val head = String.format(
+            Locale.US, "Tarazu phone check %s\nphone %s %s, Android %s (SDK %d), %s, %d cores, %.1f GB RAM\nproduce model %s, display reader %s\n%s\n",
+            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date()), Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE,
+            Build.VERSION.SDK_INT, soc, Runtime.getRuntime().availableProcessors(), mem.totalMem / 1e9,
+            if (model != null) "on" else "off", if (reader != null) "on" else "off", ledger.check()
+        )
+        val text = head + "\nledger.csv\n" + ledger.text() + "\nhealth.csv\n" + health.text()
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "Tarazu phone check").putExtra(Intent.EXTRA_TEXT, text)
+        startActivity(Intent.createChooser(send, getString(R.string.check_share)))
     }
 
     private fun setupDialog() {
@@ -320,6 +373,7 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         PaymentListener.onPayment = null
         main.removeCallbacks(speakTotal)
+        main.removeCallbacks(healthTick)
         camExec.shutdown()
         model?.close()
         reader?.close()
@@ -330,6 +384,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val FRAME_GAP_MS = 250L
         private const val SPEAK_AFTER_MS = 900L
+        private const val HEALTH_EVERY_MS = 60_000L
         /** The lowest digit score a weight read may have; set from the valid displays only (results/reader_results.json). */
         private const val READ_CUTOFF = 0.50f
         private const val MAX_KG = 60.0
