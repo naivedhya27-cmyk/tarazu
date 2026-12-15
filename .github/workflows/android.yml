@@ -1,0 +1,59 @@
+name: Android APK
+
+on:
+  push:
+    branches: [round2]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Gradle wrapper 8.14.3
+        run: |
+          if [ ! -f android/gradlew ]; then
+            mkdir -p "$RUNNER_TEMP/w"
+            cd "$RUNNER_TEMP/w"
+            touch settings.gradle.kts
+            gradle wrapper --gradle-version 8.14.3 --distribution-type bin --no-daemon -q
+            cp -r gradlew gradlew.bat gradle "$GITHUB_WORKSPACE/android/"
+          fi
+          chmod +x "$GITHUB_WORKSPACE/android/gradlew"
+
+      - name: Build the debug APK
+        working-directory: android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: APK and model sizes
+        working-directory: android
+        run: |
+          ls -l app/build/outputs/apk/debug/
+          unzip -lv app/build/outputs/apk/debug/app-debug.apk | sort -k1 -n -r | head -n 12
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: tarazu-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload the Gradle wrapper
+        uses: actions/upload-artifact@v7
+        with:
+          name: gradle-wrapper
+          path: |
+            android/gradlew
+            android/gradlew.bat
+            android/gradle/wrapper/

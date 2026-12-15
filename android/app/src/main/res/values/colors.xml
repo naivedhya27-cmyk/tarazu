@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="paper">#FAF7F0</color>
+    <color name="ink">#1F2A1F</color>
+    <color name="leaf">#2E7D32</color>
+    <color name="turmeric">#E0A100</color>
+    <color name="veil">#99000000</color>
+    <color name="white">#FFFFFF</color>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Tarazu" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/leaf</item>
+        <item name="colorPrimaryDark">@color/ink</item>
+        <item name="colorAccent">@color/turmeric</item>
+        <item name="android:windowBackground">@color/paper</item>
+    </style>
+</resources>

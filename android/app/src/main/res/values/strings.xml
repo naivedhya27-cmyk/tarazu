@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tarazu</string>
+    <string name="looking">Hold the produce in front of the camera</string>
+    <string name="item_fmt">%1$s (%2$.0f%%)</string>
+    <string name="speed_fmt">%1$d ms a frame</string>
+    <string name="weight_hint">Weight, kg</string>
+    <string name="rate_hint">Rate, Rs per kg</string>
+    <string name="mandi_fmt">Mandi guide Rs %1$.2f/kg (%2$s)</string>
+    <string name="total_none">Rs 0</string>
+    <string name="total_fmt">Rs %1$.2f</string>
+    <string name="qr_ready">The customer scans; the amount is already in.</string>
+    <string name="qr_desc">UPI QR for the exact amount</string>
+    <string name="cash">Cash</string>
+    <string name="upi_paid">UPI paid</string>
+    <string name="saved_upi">Saved: Rs %1$.2f by UPI</string>
+    <string name="saved_cash">Saved: Rs %1$.2f in cash</string>
+    <string name="other_payment">Payment of Rs %1$.2f heard; it is not this sale\'s total</string>
+    <string name="nothing_to_record">No total yet</string>
+    <string name="day_fmt">Today %1$d sales, Rs %2$.2f · This month Rs %3$.2f (UPI Rs %4$.2f)</string>
+    <string name="month_share">%1$s: sales record for %2$s\n%3$d sales, Rs %4$.2f in all\nUPI Rs %5$.2f, cash Rs %6$.2f\nKept sale by sale by Tarazu on the vendor\'s own phone.</string>
+    <string name="share">Month\'s record</string>
+    <string name="setup">My UPI ID</string>
+    <string name="setup_title">Your UPI ID and shop name</string>
+    <string name="vpa_hint">UPI ID, like name@bank</string>
+    <string name="name_hint">Shop or vendor name</string>
+    <string name="save">Save</string>
+    <string name="later">Later</string>
+    <string name="bad_vpa">That is not a UPI ID (name@bank)</string>
+    <string name="need_vpa">Add your UPI ID to show the QR</string>
+    <string name="need_camera">Tarazu needs the camera to see the produce</string>
+    <string name="payment_alerts">Payment alerts</string>
+    <string name="model_failed">The produce model did not load (%1$s)</string>
+</resources>

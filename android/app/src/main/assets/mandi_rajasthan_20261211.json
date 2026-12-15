@@ -1,0 +1,133 @@
+{
+  "state": "Rajasthan",
+  "market": "Jaipur",
+  "fetched": "2026-12-11 00:57 IST",
+  "items": {
+    "Bean": {
+      "commodity": "Beans",
+      "market": "Ajmer(F&V) APMC",
+      "district": "Ajmer",
+      "date": "10/12/2026",
+      "modal_rs_per_quintal": 3500,
+      "modal_rs_per_kg": 35,
+      "source": "Agmarknet daily prices, data.gov.in resource 9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    "Bitter Gourd": {
+      "commodity": "Bitter gourd",
+      "market": "Sriganganagar (F&V) APMC",
+      "district": "Ganganagar",
+      "date": "10/12/2026",
+      "modal_rs_per_quintal": 4000,
+      "modal_rs_per_kg": 40,
+      "source": "Agmarknet daily prices, data.gov.in resource 9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    "Bottle Gourd": {
+      "commodity": "Bottle gourd",
+      "market": "Sriganganagar (F&V) APMC",
+      "district": "Ganganagar",
+      "date": "10/12/2026",
+      "modal_rs_per_quintal": 2500,
+      "modal_rs_per_kg": 25,
+      "source": "Agmarknet daily prices, data.gov.in resource 9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    "Brinjal": {
+      "commodity": "Brinjal",
+      "market": "Jodhpur (F&V) APMC",
+      "district": "Jodhpur",
+      "date": "10/12/2026",
+      "modal_rs_per_quintal": 1000,
+      "modal_rs_per_kg": 10,
+      "source": "Agmarknet daily prices, data.gov.in resource 9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    "Cabbage": {
+      "commodity": "Cabbage",
+      "market": "Sriganganagar (F&V) APMC",
+      "district": "Ganganagar",
+      "date": "10/12/2026",
+      "modal_rs_per_quintal": 800,
+      "modal_rs_per_kg": 8,
+      "source": "Agmarknet daily prices, data.gov.in resource 9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    "Capsicum": {
+      "commodity": "Capsicum",
+      "market": "Sriganganagar (F&V) APMC",
+      "district": "Ganganagar",
+      "date": "10/12/2026",
+      "modal_rs_per_quintal": 1800,
+      "modal_rs_per_kg": 18,
+      "source": "Agmarknet daily prices, data.gov.in resource 9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    "Carrot": {
+      "commodity": "Carrot",
+      "market": "Jalore APMC",
+      "district": "Jalore",
+      "date": "10/12/2026",
+      "modal_rs_per_quintal": 2400,
+      "modal_rs_per_kg": 24,
+      "source": "Agmarknet daily prices, data.gov.in resource 9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    "Cauliflower": {
+      "commodity": "Cauliflower",
+      "market": "Sriganganagar (F&V) APMC",
+      "district": "Ganganagar",
+      "date": "10/12/2026",
+      "modal_rs_per_quintal": 900,
+      "modal_rs_per_kg": 9,
+      "source": "Agmarknet daily prices, data.gov.in resource 9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    "Cucumber": {
+      "commodity": "Cucumbar(Kheera)",
+      "market": "Sriganganagar (F&V) APMC",
+      "district": "Ganganagar",
+      "date": "10/12/2026",
+      "modal_rs_per_quintal": 2300,
+      "modal_rs_per_kg": 23,
+      "source": "Agmarknet daily prices, data.gov.in resource 9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    "Papaya": {
+      "commodity": "Papaya",
+      "market": "Udaipur (F&V) APMC",
+      "district": "Udaipur",
+      "date": "10/12/2026",
+      "modal_rs_per_quintal": 1850,
+      "modal_rs_per_kg": 18.5,
+      "source": "Agmarknet daily prices, data.gov.in resource 9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    "Potato": {
+      "commodity": "Potato",
+      "market": "Sriganganagar (F&V) APMC",
+      "district": "Ganganagar",
+      "date": "10/12/2026",
+      "modal_rs_per_quintal": 1000,
+      "modal_rs_per_kg": 10,
+      "source": "Agmarknet daily prices, data.gov.in resource 9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    "Pumpkin": {
+      "commodity": "Pumpkin",
+      "market": "Jodhpur (F&V) APMC",
+      "district": "Jodhpur",
+      "date": "10/12/2026",
+      "modal_rs_per_quintal": 500,
+      "modal_rs_per_kg": 5,
+      "source": "Agmarknet daily prices, data.gov.in resource 9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    "Radish": {
+      "commodity": "Raddish",
+      "market": "Jalore APMC",
+      "district": "Jalore",
+      "date": "10/12/2026",
+      "modal_rs_per_quintal": 1100,
+      "modal_rs_per_kg": 11,
+      "source": "Agmarknet daily prices, data.gov.in resource 9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    "Tomato": {
+      "commodity": "Tomato",
+      "market": "Bassi APMC",
+      "district": "Jaipur",
+      "date": "10/12/2026",
+      "modal_rs_per_quintal": 1000,
+      "modal_rs_per_kg": 10,
+      "source": "Agmarknet daily prices, data.gov.in resource 9ef84268-d588-465a-a308-a864a43d0070"
+    }
+  }
+}

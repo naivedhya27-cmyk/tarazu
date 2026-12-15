@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="looking">सब्ज़ी कैमरे के सामने रखें</string>
+    <string name="weight_hint">वज़न, किलो</string>
+    <string name="rate_hint">भाव, रुपये किलो</string>
+    <string name="mandi_fmt">मंडी भाव Rs %1$.2f/किलो (%2$s)</string>
+    <string name="qr_ready">ग्राहक स्कैन करे; रकम पहले से भरी है।</string>
+    <string name="cash">नकद</string>
+    <string name="upi_paid">UPI मिला</string>
+    <string name="saved_upi">दर्ज: Rs %1$.2f UPI से</string>
+    <string name="saved_cash">दर्ज: Rs %1$.2f नकद</string>
+    <string name="nothing_to_record">अभी कुल रकम नहीं है</string>
+    <string name="day_fmt">आज %1$d बिक्री, Rs %2$.2f · इस महीने Rs %3$.2f (UPI Rs %4$.2f)</string>
+    <string name="share">महीने का हिसाब</string>
+    <string name="setup">मेरी UPI ID</string>
+    <string name="setup_title">आपकी UPI ID और दुकान का नाम</string>
+    <string name="vpa_hint">UPI ID, जैसे name@bank</string>
+    <string name="name_hint">दुकान या विक्रेता का नाम</string>
+    <string name="save">सेव करें</string>
+    <string name="later">बाद में</string>
+    <string name="need_vpa">QR के लिए अपनी UPI ID जोड़ें</string>
+    <string name="need_camera">सब्ज़ी देखने के लिए कैमरा चाहिए</string>
+    <string name="payment_alerts">पेमेंट अलर्ट</string>
+</resources>
