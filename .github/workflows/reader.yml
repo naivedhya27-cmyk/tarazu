@@ -1,0 +1,61 @@
+name: Scale reader
+
+on:
+  push:
+    branches: [round2]
+    paths:
+      - "ml/reader_train.py"
+      - ".github/workflows/reader.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 230
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libgl1
+          python -m pip install -q --upgrade pip
+          pip install -q --index-url https://download.pytorch.org/whl/cpu torch torchvision
+          pip install -q ultralytics onnx onnxslim onnxruntime pyyaml pillow numpy
+
+      - name: Shop displays (Kaggle loclaurote/seven-segment-display-dataset-yolov5, CC0)
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/sevenseg.zip" https://www.kaggle.com/api/v1/datasets/download/loclaurote/seven-segment-display-dataset-yolov5
+          ls -l "$RUNNER_TEMP/sevenseg.zip"
+          mkdir -p "$RUNNER_TEMP/sevenseg"
+          unzip -q "$RUNNER_TEMP/sevenseg.zip" -d "$RUNNER_TEMP/sevenseg"
+
+      - name: Smoke run (1 epoch on 5% of train, 10 displays)
+        run: python ml/reader_train.py "$RUNNER_TEMP/sevenseg" "$RUNNER_TEMP/smoke" --smoke
+
+      - name: Train, export and check on the 204 displays
+        run: python ml/reader_train.py "$RUNNER_TEMP/sevenseg" "$RUNNER_TEMP/out"
+
+      - name: Upload the reader
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: scale-reader
+          path: |
+            ${{ runner.temp }}/out/sevenseg_reader.onnx
+            ${{ runner.temp }}/out/sevenseg_labels.txt
+            ${{ runner.temp }}/out/reader_results.json
+            ${{ runner.temp }}/out/reader_reads.csv
+            ${{ runner.temp }}/out/train/results.csv
+            ${{ runner.temp }}/out/train/args.yaml
+            ${{ runner.temp }}/out/train/weights/last.pt
+            ${{ runner.temp }}/smoke/reader_results.json
+          if-no-files-found: warn
