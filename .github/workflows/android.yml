@@ -19,6 +19,19 @@ jobs:
       - name: Check out
         uses: actions/checkout@v7
 
+      # the libraries Gradle fetched last time, kept between builds: fewer calls to Maven Central, which answered 429 Too Many
+      # Requests on 15 Dec 2026; a miss only means a full fetch, so the build never stops on the cache
+      - name: Gradle files kept between builds
+        uses: actions/cache@v6
+        continue-on-error: true
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: Gradle wrapper 8.14.3
         run: |
           if [ ! -f android/gradlew ]; then

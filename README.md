@@ -16,7 +16,7 @@ The app is in [`android/`](android/): Kotlin, CameraX 1.5.3, ONNX Runtime 1.32.0
 |---|---|
 | Release APK | 23.6 MB, arm64-v8a. ONNX Runtime's native library is 13.7 MB of it, compressed. |
 | Produce model | MobileNetV3-Large in ONNX with float16 weights, 8.8 MB. 2,997 of 3,000 held-out market photos named right in the app's own crop and resize, the same as the float32 model; 4.3 ms a photo on one CPU thread of the build runner ([`results/onnx_check.json`](results/onnx_check.json)). |
-| Mandi guide | 5,225 prices of 14 vegetables at 844 mandis, Agmarknet's report of 15 Dec 2026, each mandi placed with the GeoNames gazetteer; 225 KB on the phone, so the nearest mandi is found with no network. |
+| Mandi guide | 5,218 prices of 14 vegetables at 843 mandis, Agmarknet's report of 15 Dec 2026, each mandi placed with the GeoNames gazetteer; 225 KB on the phone, so the nearest mandi is found with no network. |
 
 ### One sale
 
