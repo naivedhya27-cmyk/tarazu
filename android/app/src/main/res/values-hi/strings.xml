@@ -21,4 +21,7 @@
     <string name="need_vpa">QR के लिए अपनी UPI ID जोड़ें</string>
     <string name="need_camera">सब्ज़ी देखने के लिए कैमरा चाहिए</string>
     <string name="payment_alerts">पेमेंट अलर्ट</string>
+    <string name="display_box">तराज़ू का डिस्प्ले (एक उंगली से बॉक्स बनाएं)</string>
+    <string name="reader_off">वज़न, किलो (लिखें)</string>
+    <string name="decimals_hint">आपके तराज़ू पर दशमलव के बाद अंक (आमतौर पर 3)</string>
 </resources>

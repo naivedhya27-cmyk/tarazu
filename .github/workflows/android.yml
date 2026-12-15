@@ -14,7 +14,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -36,11 +36,24 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_17_X64"
           ./gradlew --no-daemon --stacktrace assembleDebug
 
+      - name: Build the release APK (R8, shrunk)
+        id: release
+        continue-on-error: true
+        working-directory: android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew --no-daemon --stacktrace assembleRelease
+
       - name: APK and model sizes
         working-directory: android
         run: |
-          ls -l app/build/outputs/apk/debug/
-          unzip -lv app/build/outputs/apk/debug/app-debug.apk | sort -k1 -n -r | head -n 12
+          ls -l app/build/outputs/apk/debug/ app/build/outputs/apk/release/ || true
+          for f in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk; do
+            [ -f "$f" ] || continue
+            echo "== $f"
+            unzip -lv "$f" > "$RUNNER_TEMP/list.txt"
+            sort -k1 -n -r "$RUNNER_TEMP/list.txt" | head -n 10 || true
+          done
 
       - name: Upload the APK
         uses: actions/upload-artifact@v7
@@ -48,6 +61,14 @@ jobs:
           name: tarazu-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Upload the release APK
+        if: steps.release.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: tarazu-apk-release
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: warn
 
       - name: Upload the Gradle wrapper
         uses: actions/upload-artifact@v7

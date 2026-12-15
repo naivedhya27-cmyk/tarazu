@@ -1,6 +1,7 @@
 package com.scholarscribe.tarazu
 
 import android.content.Context
+import android.graphics.RectF
 import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
@@ -48,6 +49,10 @@ object Prefs {
     fun setVendor(c: Context, vpa: String, name: String) = sp(c).edit().putString("vpa", vpa.trim()).putString("name", name.trim()).apply()
     fun rate(c: Context, item: String): Double = sp(c).getFloat("rate_$item", 0f).toDouble()
     fun setRate(c: Context, item: String, r: Double) = sp(c).edit().putFloat("rate_$item", r.toFloat()).apply()
+    fun roi(c: Context): RectF = sp(c).let { RectF(it.getFloat("roi_l", 0.15f), it.getFloat("roi_t", 0.06f), it.getFloat("roi_r", 0.85f), it.getFloat("roi_b", 0.30f)) }
+    fun setRoi(c: Context, r: RectF) = sp(c).edit().putFloat("roi_l", r.left).putFloat("roi_t", r.top).putFloat("roi_r", r.right).putFloat("roi_b", r.bottom).apply()
+    fun decimals(c: Context): Int = sp(c).getInt("decimals", 3)
+    fun setDecimals(c: Context, d: Int) = sp(c).edit().putInt("decimals", d.coerceIn(0, 4)).apply()
 }
 
 /** The day's official mandi modal prices (Agmarknet), saved once and read offline at every sale as a guide; the vendor sets the selling rate. */

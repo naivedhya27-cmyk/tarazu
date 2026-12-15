@@ -36,7 +36,8 @@ class ProduceModel(ctx: Context) : AutoCloseable {
         val turn = Matrix()
         if (rotation != 0) turn.postRotate(rotation.toFloat())
         val square = Bitmap.createBitmap(frame, left, top, side, side, turn, false)
-        val small = Bitmap.createScaledBitmap(square, SIZE, SIZE, true)
+        val half = if (square.width > 2 * SIZE) Bitmap.createScaledBitmap(square, 2 * SIZE, 2 * SIZE, true) else square
+        val small = Bitmap.createScaledBitmap(half, SIZE, SIZE, true)
         small.getPixels(px, 0, SIZE, 0, 0, SIZE, SIZE)
         val plane = SIZE * SIZE
         val a = buf.array()

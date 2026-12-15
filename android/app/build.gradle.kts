@@ -23,7 +23,18 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // shrunk with R8; signed with the debug key so it installs straight from a link (no store upload in this round)
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    packaging {
+        jniLibs {
+            // ONNX Runtime's native library is 36 MB stored; deflated in the APK it downloads at about a third of that
+            useLegacyPackaging = true
         }
     }
 

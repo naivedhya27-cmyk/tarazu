@@ -3,6 +3,7 @@ package com.scholarscribe.tarazu
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.RectF
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -10,6 +11,7 @@ import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.util.Size
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -24,6 +26,9 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
@@ -35,8 +40,8 @@ import java.util.concurrent.Executors
 import kotlin.math.abs
 
 /**
- * One sale at the cart: the camera names the produce, the weight and rate give the total, the screen shows the exact-amount UPI QR,
- * the phone says the total, hears the payment land, and writes the sale to the month's record.
+ * One sale at the cart: the camera names the produce and reads the weight off the scale's display, the rate gives the total, the
+ * screen shows the exact-amount UPI QR, the phone says the total, hears the payment land, and writes the sale to the month's record.
  */
 class MainActivity : AppCompatActivity() {
     private lateinit var preview: PreviewView
@@ -50,7 +55,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var statusText: TextView
     private lateinit var dayText: TextView
 
+    private lateinit var roiView: RoiView
+
     private var model: ProduceModel? = null
+    private var reader: ScaleReader? = null
+    private val steadyWeight = StableRead(need = 3, minConf = READ_CUTOFF)
+    @Volatile private var roiNow = RectF(0.15f, 0.06f, 0.85f, 0.30f)
+    @Volatile private var decimals = 3
+    private val readerMs = ArrayDeque<Long>()
     private lateinit var voice: Voice
     private lateinit var ledger: Ledger
     private lateinit var mandi: MandiRates
@@ -97,6 +109,22 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) {
             statusText.text = getString(R.string.model_failed, e.javaClass.simpleName); null
         }
+        preview.scaleType = PreviewView.ScaleType.FIT_CENTER
+        roiView = findViewById(R.id.roiView)
+        roiNow = Prefs.roi(this)
+        decimals = Prefs.decimals(this)
+        roiView.roi = roiNow
+        roiView.label = getString(R.string.display_box)
+        roiView.onRoi = { r -> roiNow = RectF(r); Prefs.setRoi(this, r) }
+        reader = try {
+            ScaleReader(this)
+        } catch (e: Exception) {
+            null
+        }
+        if (reader == null) {
+            roiView.visibility = View.GONE
+            weightIn.hint = getString(R.string.reader_off)
+        }
 
         val watcher = object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -122,9 +150,15 @@ class MainActivity : AppCompatActivity() {
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
             val provider = future.get()
-            val pv = Preview.Builder().build()
+            val four3 = AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+            val pv = Preview.Builder().setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(four3).build()).build()
             pv.setSurfaceProvider(preview.surfaceProvider)
             val analysis = ImageAnalysis.Builder()
+                .setResolutionSelector(
+                    ResolutionSelector.Builder().setAspectRatioStrategy(four3)
+                        .setResolutionStrategy(ResolutionStrategy(Size(1280, 960), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER))
+                        .build()
+                )
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                 .build()
@@ -136,13 +170,22 @@ class MainActivity : AppCompatActivity() {
 
     private fun analyze(img: ImageProxy) {
         try {
-            val m = model ?: return
+            val m = model
+            val rd = reader
+            if (m == null && rd == null) return
             val now = System.currentTimeMillis()
             if (now - lastFrameMs < FRAME_GAP_MS) return
             lastFrameMs = now
-            val r = m.classify(img.toBitmap(), img.imageInfo.rotationDegrees)
-            val label = stable.push(r.label, r.prob)
-            runOnUiThread { showProduce(r, label) }
+            val bmp = img.toBitmap()
+            val rot = img.imageInfo.rotationDegrees
+            val r = m?.classify(bmp, rot)
+            val label = r?.let { stable.push(it.label, it.prob) }
+            val w = rd?.read(bmp, rot, roiNow)
+            val digits = w?.let { steadyWeight.push(it.digits, it.conf) }
+            runOnUiThread {
+                if (r != null) showProduce(r, label)
+                if (w != null) showRead(w, digits)
+            }
         } catch (e: Exception) {
             runOnUiThread { statusText.text = e.toString() }
         } finally {
@@ -153,8 +196,7 @@ class MainActivity : AppCompatActivity() {
     private fun showProduce(r: ProduceModel.Result, label: String?) {
         recentMs.addLast(r.ms)
         while (recentMs.size > 20) recentMs.removeFirst()
-        val med = recentMs.sorted()[recentMs.size / 2]
-        speedText.text = getString(R.string.speed_fmt, med)
+        showSpeed()
         if (label == null) {
             if (item == null) itemText.text = getString(R.string.looking)
             return
@@ -168,6 +210,24 @@ class MainActivity : AppCompatActivity() {
         rateNote.text = if (guide != null) getString(R.string.mandi_fmt, guide.first, guide.second) else ""
         rateIn.setText(if (own > 0) String.format(Locale.US, "%.2f", own) else "")
         recompute()
+    }
+
+    /** A weight read the same, sure enough, in 3 frames in a row goes into the weight box, unless the vendor is typing there. */
+    private fun showRead(w: ScaleReader.Read, digits: String?) {
+        readerMs.addLast(w.ms)
+        while (readerMs.size > 20) readerMs.removeFirst()
+        showSpeed()
+        if (digits == null || weightIn.hasFocus()) return
+        val kg = ScaleReader.kg(digits, decimals) ?: return
+        if (kg <= 0.0 || kg > MAX_KG) return
+        val s = String.format(Locale.US, "%." + decimals + "f", kg)
+        if (weightIn.text.toString() != s) weightIn.setText(s)
+    }
+
+    private fun showSpeed() {
+        val p = if (recentMs.isEmpty()) 0L else recentMs.sorted()[recentMs.size / 2]
+        val d = if (readerMs.isEmpty()) 0L else readerMs.sorted()[readerMs.size / 2]
+        speedText.text = getString(R.string.speed2_fmt, p, d)
     }
 
     private fun recompute() {
@@ -241,11 +301,13 @@ class MainActivity : AppCompatActivity() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 24, 48, 0) }
         val vpa = EditText(this).apply { hint = getString(R.string.vpa_hint); setText(Prefs.vpa(this@MainActivity)); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS }
         val name = EditText(this).apply { hint = getString(R.string.name_hint); setText(Prefs.name(this@MainActivity)); inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS }
-        box.addView(vpa); box.addView(name)
+        val dec = EditText(this).apply { hint = getString(R.string.decimals_hint); setText(Prefs.decimals(this@MainActivity).toString()); inputType = InputType.TYPE_CLASS_NUMBER }
+        box.addView(vpa); box.addView(name); box.addView(dec)
         AlertDialog.Builder(this)
             .setTitle(R.string.setup_title)
             .setView(box)
             .setPositiveButton(R.string.save) { _, _ ->
+                dec.text.toString().toIntOrNull()?.let { Prefs.setDecimals(this, it); decimals = Prefs.decimals(this) }
                 val v = vpa.text.toString().trim()
                 if (Upi.validVpa(v)) {
                     Prefs.setVendor(this, v, name.text.toString()); shownTotal = 0.0; recompute()
@@ -260,6 +322,7 @@ class MainActivity : AppCompatActivity() {
         main.removeCallbacks(speakTotal)
         camExec.shutdown()
         model?.close()
+        reader?.close()
         voice.close()
         super.onDestroy()
     }
@@ -267,5 +330,8 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val FRAME_GAP_MS = 250L
         private const val SPEAK_AFTER_MS = 900L
+        /** The lowest digit score a weight read may have; set from the valid displays only (results/reader_results.json). */
+        private const val READ_CUTOFF = 0.50f
+        private const val MAX_KG = 60.0
     }
 }
