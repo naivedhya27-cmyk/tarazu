@@ -1,0 +1,74 @@
+name: Scale reader, fine-tuned in the app's crop geometry
+
+on:
+  push:
+    branches: [round2]
+    paths:
+      - "ml/reader_finetune.py"
+      - ".github/workflows/reader-ft.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  finetune:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libgl1
+          python -m pip install -q --upgrade pip
+          pip install -q --index-url https://download.pytorch.org/whl/cpu torch torchvision
+          pip install -q ultralytics onnx onnxslim onnxruntime pyyaml pillow numpy
+
+      - name: Shop displays (Kaggle loclaurote/seven-segment-display-dataset-yolov5, CC0)
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/sevenseg.zip" https://www.kaggle.com/api/v1/datasets/download/loclaurote/seven-segment-display-dataset-yolov5
+          ls -l "$RUNNER_TEMP/sevenseg.zip"
+          mkdir -p "$RUNNER_TEMP/sevenseg"
+          unzip -q "$RUNNER_TEMP/sevenseg.zip" -d "$RUNNER_TEMP/sevenseg"
+
+      - name: Start weights (last.pt of reader run 49551867277)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 49551867277 -R "$GITHUB_REPOSITORY" -n scale-reader -D "$RUNNER_TEMP/start"
+          src="$(find "$RUNNER_TEMP/start" -path '*out/train/weights/last.pt' | head -n 1)"
+          test -n "$src"
+          cp "$src" "$RUNNER_TEMP/start.pt"
+          ls -l "$RUNNER_TEMP/start.pt"
+          sha256sum "$RUNNER_TEMP/start.pt"
+
+      - name: Smoke run (1 epoch on the boards of 60 train photos, 10 displays)
+        run: python ml/reader_finetune.py "$RUNNER_TEMP/sevenseg" "$RUNNER_TEMP/start.pt" "$RUNNER_TEMP/smoke" --smoke
+
+      - name: Fine-tune, export and check on the 204 displays
+        run: python ml/reader_finetune.py "$RUNNER_TEMP/sevenseg" "$RUNNER_TEMP/start.pt" "$RUNNER_TEMP/out"
+
+      - name: Upload the reader
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: scale-reader
+          path: |
+            ${{ runner.temp }}/out/sevenseg_reader.onnx
+            ${{ runner.temp }}/out/sevenseg_labels.txt
+            ${{ runner.temp }}/out/reader_results.json
+            ${{ runner.temp }}/out/reader_reads.csv
+            ${{ runner.temp }}/out/app_reads.csv
+            ${{ runner.temp }}/out/train/results.csv
+            ${{ runner.temp }}/out/train/args.yaml
+            ${{ runner.temp }}/out/train/weights/last.pt
+            ${{ runner.temp }}/smoke/reader_results.json
+          if-no-files-found: warn
