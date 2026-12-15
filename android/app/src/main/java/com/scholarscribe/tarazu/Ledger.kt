@@ -12,6 +12,11 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** Every sale, UPI or cash, one line in the phone's own file: the record the vendor shows the bank for the next loan. */
 class Ledger(ctx: Context) {
@@ -22,13 +27,15 @@ class Ledger(ctx: Context) {
     /**
      * One sale. source: "read" when the weight in the box is the one read off the scale's display, "typed" when the vendor typed
      * or changed it; readKg is what the display reader put in the box (empty if it put nothing). produceMs and displayMs are the
-     * median model times of the last 20 frames; h is the phone's battery and heat at the moment of the sale.
+     * median model times of the last 20 frames; h is the phone's battery and heat at the moment of the sale; mandi is the guide shown
+     * (market, its price date, and the km from the phone when the phone knew where it was).
      */
     fun add(item: String, kg: Double, rate: Double, total: Double, mode: String, msToQr: Long, source: String, readKg: String,
-            produceMs: Long, displayMs: Long, h: Health) {
+            produceMs: Long, displayMs: Long, h: Health, mandi: String) {
         val head = if (!f.exists()) HEAD + "\n" else ""
-        f.appendText(head + String.format(Locale.US, "%s,%s,%.3f,%.2f,%.2f,%s,%d,%s,%s,%d,%d,%d,%.1f,%d\n", now("yyyy-MM-dd HH:mm:ss"),
-            item.replace(",", " "), kg, rate, total, mode, msToQr, source, readKg, produceMs, displayMs, h.pct, h.tempC, h.thermal))
+        f.appendText(head + String.format(Locale.US, "%s,%s,%.3f,%.2f,%.2f,%s,%d,%s,%s,%d,%d,%d,%.1f,%d,%s\n", now("yyyy-MM-dd HH:mm:ss"),
+            item.replace(",", " "), kg, rate, total, mode, msToQr, source, readKg, produceMs, displayMs, h.pct, h.tempC, h.thermal,
+            mandi.replace(",", " ")))
     }
 
     fun sums(): Sums {
@@ -69,7 +76,7 @@ class Ledger(ctx: Context) {
     private fun now(fmt: String) = SimpleDateFormat(fmt, Locale.US).format(Date())
 
     companion object {
-        const val HEAD = "time,item,weight_kg,rate_rs_per_kg,total_rs,mode,ms_to_qr,weight_source,read_kg,produce_ms,display_ms,battery_pct,battery_c,thermal"
+        const val HEAD = "time,item,weight_kg,rate_rs_per_kg,total_rs,mode,ms_to_qr,weight_source,read_kg,produce_ms,display_ms,battery_pct,battery_c,thermal,mandi_guide"
     }
 }
 
@@ -115,23 +122,77 @@ object Prefs {
     fun setDecimals(c: Context, d: Int) = sp(c).edit().putInt("decimals", d.coerceIn(0, 4)).apply()
 }
 
-/** The day's official mandi modal prices (Agmarknet), saved once and read offline at every sale as a guide; the vendor sets the selling rate. */
-class MandiRates(private val items: Map<String, Pair<Double, String>>) {
-    fun guide(item: String): Pair<Double, String>? = items[item]
+/**
+ * The official mandi modal prices (Agmarknet) of every market that reported Tarazu's vegetables, each market placed on the map
+ * (GeoNames), saved once and read offline. A vegetable's guide comes from the reporting market nearest the phone; while the phone
+ * has no location it comes from Round 1's Rajasthan cache. The guide is only a guide: the vendor sets the selling rate.
+ */
+class MandiRates(private val markets: List<Market>, private val fallback: Map<String, Guide>) {
+    data class Market(val name: String, val lat: Double, val lon: Double, val prices: Map<String, Pair<Double, String>>)
+    data class Guide(val rsPerKg: Double, val market: String, val date: String, val km: Double?)
+
+    val size: Int get() = markets.size
+
+    fun guide(item: String, lat: Double?, lon: Double?): Guide? {
+        if (lat != null && lon != null) {
+            var best: Market? = null
+            var bestKm = Double.MAX_VALUE
+            for (m in markets) {
+                if (!m.prices.containsKey(item)) continue
+                val d = km(lat, lon, m.lat, m.lon)
+                if (d < bestKm) {
+                    bestKm = d; best = m
+                }
+            }
+            val b = best
+            if (b != null) {
+                val p = b.prices.getValue(item)
+                return Guide(p.first, b.name, p.second, bestKm)
+            }
+        }
+        return fallback[item]
+    }
 
     companion object {
-        const val FILE = "mandi_rajasthan_20261211.json"
+        const val FILE = "mandi_india.json"
+        const val FALLBACK = "mandi_rajasthan_20261211.json"
 
-        fun load(c: Context): MandiRates = try {
-            val js = JSONObject(c.assets.open(FILE).bufferedReader().readText()).getJSONObject("items")
-            val m = HashMap<String, Pair<Double, String>>()
-            for (k in js.keys()) {
-                val o = js.getJSONObject(k)
-                m[k] = o.getDouble("modal_rs_per_kg") to (o.getString("market") + ", " + o.getString("date"))
+        fun load(c: Context): MandiRates {
+            val list = ArrayList<Market>()
+            try {
+                val arr = JSONObject(c.assets.open(FILE).bufferedReader().readText()).getJSONArray("markets")
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val p = o.getJSONObject("p")
+                    val prices = HashMap<String, Pair<Double, String>>()
+                    for (k in p.keys()) {
+                        val a = p.getJSONArray(k)
+                        prices[k] = a.getDouble(0) to a.getString(1)
+                    }
+                    list.add(Market(o.getString("m"), o.getDouble("lat"), o.getDouble("lon"), prices))
+                }
+            } catch (e: Exception) {
+                list.clear()
             }
-            MandiRates(m)
-        } catch (e: Exception) {
-            MandiRates(emptyMap())
+            val fb = HashMap<String, Guide>()
+            try {
+                val js = JSONObject(c.assets.open(FALLBACK).bufferedReader().readText()).getJSONObject("items")
+                for (k in js.keys()) {
+                    val o = js.getJSONObject(k)
+                    fb[k] = Guide(o.getDouble("modal_rs_per_kg"), o.getString("market"), o.getString("date"), null)
+                }
+            } catch (e: Exception) {
+                fb.clear()
+            }
+            return MandiRates(list, fb)
+        }
+
+        /** Great-circle distance in km. */
+        fun km(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+            val dLat = Math.toRadians(lat2 - lat1)
+            val dLon = Math.toRadians(lon2 - lon1)
+            val a = sin(dLat / 2).pow(2) + cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLon / 2).pow(2)
+            return 2 * 6371.0 * asin(sqrt(a.coerceIn(0.0, 1.0)))
         }
     }
 }

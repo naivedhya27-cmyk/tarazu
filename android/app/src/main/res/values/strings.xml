@@ -36,4 +36,5 @@
     <string name="reader_off">Weight, kg (type it)</string>
     <string name="decimals_hint">Digits after the point on your scale (usually 3)</string>
     <string name="check_share">Phone check: send the sales and battery log</string>
+    <string name="mandi_near_fmt">Mandi guide Rs %1$.2f/kg (%2$s, %3$s, %4$.0f km away)</string>
 </resources>

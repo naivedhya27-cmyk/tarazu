@@ -1,10 +1,13 @@
 package com.scholarscribe.tarazu
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.RectF
+import android.location.Location
+import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -83,6 +86,10 @@ class MainActivity : AppCompatActivity() {
     private var msToQr = 0L
     /** The weight text the display reader last put in the box; a sale whose box still holds it was weighed by the reader. */
     private var autoWeight: String? = null
+    /** Where the phone is, approximately (it never leaves the phone: the app has no internet permission). */
+    private var hereLat: Double? = null
+    private var hereLon: Double? = null
+    private var lastGuide: MandiRates.Guide? = null
     private val speakTotal = Runnable { if (shownTotal > 0) voice.total(shownTotal) }
     private val healthTick = object : Runnable {
         override fun run() {
@@ -91,8 +98,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private val askCamera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) startCamera() else statusText.setText(R.string.need_camera)
+    private val askPerms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        if (res.containsKey(Manifest.permission.CAMERA)) {
+            if (res[Manifest.permission.CAMERA] == true) startCamera() else statusText.setText(R.string.need_camera)
+        }
+        if (res[Manifest.permission.ACCESS_COARSE_LOCATION] == true) findHere()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -156,8 +166,10 @@ class MainActivity : AppCompatActivity() {
         share.setOnLongClickListener { shareCheck(); true }
         PaymentListener.onPayment = { amount -> runOnUiThread { paymentSeen(amount) } }
 
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera()
-        else askCamera.launch(Manifest.permission.CAMERA)
+        if (has(Manifest.permission.CAMERA)) startCamera()
+        if (has(Manifest.permission.ACCESS_COARSE_LOCATION)) findHere()
+        val need = listOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_COARSE_LOCATION).filter { !has(it) }
+        if (need.isNotEmpty()) askPerms.launch(need.toTypedArray())
         if (Prefs.vpa(this).isEmpty()) setupDialog()
         showDay()
     }
@@ -171,6 +183,47 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         main.removeCallbacks(healthTick)
         super.onPause()
+    }
+
+    private fun has(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+    /** The phone's last known place at once, then a fresh fix when Android 11 or later can give one; either is enough for the nearest mandi. */
+    @SuppressLint("MissingPermission")
+    private fun findHere() {
+        if (!has(Manifest.permission.ACCESS_COARSE_LOCATION)) return
+        val lm = getSystemService(LOCATION_SERVICE) as LocationManager
+        val last = lm.getProviders(true).mapNotNull { p ->
+            try {
+                lm.getLastKnownLocation(p)
+            } catch (e: SecurityException) {
+                null
+            }
+        }.maxByOrNull { it.time }
+        if (last != null) setHere(last)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val p = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER).firstOrNull { lm.isProviderEnabled(it) } ?: return
+            try {
+                lm.getCurrentLocation(p, null, mainExecutor) { loc -> if (loc != null) setHere(loc) }
+            } catch (e: SecurityException) {
+                // approximate location refused for this provider: the last known place, or the Rajasthan cache, stands
+            }
+        }
+    }
+
+    private fun setHere(l: Location) {
+        hereLat = l.latitude
+        hereLon = l.longitude
+        item?.let { showGuide(it) }
+    }
+
+    private fun showGuide(label: String) {
+        val g = mandi.guide(label, hereLat, hereLon)
+        lastGuide = g
+        rateNote.text = when {
+            g == null -> ""
+            g.km != null -> getString(R.string.mandi_near_fmt, g.rsPerKg, g.market, g.date, g.km)
+            else -> getString(R.string.mandi_fmt, g.rsPerKg, g.market + ", " + g.date)
+        }
     }
 
     private fun startCamera() {
@@ -233,8 +286,7 @@ class MainActivity : AppCompatActivity() {
         saleStartMs = System.currentTimeMillis()
         itemText.text = getString(R.string.item_fmt, label, 100f * r.prob)
         val own = Prefs.rate(this, label)
-        val guide = mandi.guide(label)
-        rateNote.text = if (guide != null) getString(R.string.mandi_fmt, guide.first, guide.second) else ""
+        showGuide(label)
         rateIn.setText(if (own > 0) String.format(Locale.US, "%.2f", own) else "")
         recompute()
     }
@@ -311,7 +363,9 @@ class MainActivity : AppCompatActivity() {
         val rate = rateIn.text.toString().toDoubleOrNull() ?: 0.0
         val auto = autoWeight
         val source = if (auto != null && typed == auto) "read" else "typed"
-        ledger.add(item ?: "", kg, rate, shownTotal, mode, msToQr, source, auto ?: "", median(recentMs), median(readerMs), Health.now(this))
+        val g = lastGuide
+        val guide = if (g == null) "" else g.market + " " + g.date + (g.km?.let { String.format(Locale.US, " %.0f km", it) } ?: "")
+        ledger.add(item ?: "", kg, rate, shownTotal, mode, msToQr, source, auto ?: "", median(recentMs), median(readerMs), Health.now(this), guide)
         item?.let { if (rate > 0) Prefs.setRate(this, it, rate) }
         statusText.text = getString(if (mode == "upi") R.string.saved_upi else R.string.saved_cash, shownTotal)
         main.removeCallbacks(speakTotal)
@@ -340,10 +394,12 @@ class MainActivity : AppCompatActivity() {
         val mem = ActivityManager.MemoryInfo().also { (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }
         val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL else Build.HARDWARE
         val head = String.format(
-            Locale.US, "Tarazu phone check %s\nphone %s %s, Android %s (SDK %d), %s, %d cores, %.1f GB RAM\nproduce model %s, display reader %s\n%s\n",
+            Locale.US, "Tarazu phone check %s\nphone %s %s, Android %s (SDK %d), %s, %d cores, %.1f GB RAM\n" +
+                "produce model %s, display reader %s, location %s, %d mandis on the map\n%s\n",
             SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date()), Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE,
             Build.VERSION.SDK_INT, soc, Runtime.getRuntime().availableProcessors(), mem.totalMem / 1e9,
-            if (model != null) "on" else "off", if (reader != null) "on" else "off", ledger.check()
+            if (model != null) "on" else "off", if (reader != null) "on" else "off", if (hereLat != null) "known" else "unknown",
+            mandi.size, ledger.check()
         )
         val text = head + "\nledger.csv\n" + ledger.text() + "\nhealth.csv\n" + health.text()
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "Tarazu phone check").putExtra(Intent.EXTRA_TEXT, text)
