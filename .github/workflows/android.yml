@@ -71,6 +71,13 @@ jobs:
             P=$("$BT/aapt2" dump permissions "$f" 2>/dev/null | grep -o "uses-permission: name='[^']*'" | sed "s/uses-permission: name='//;s/'$//" | tr '\n' ' ')
             echo "RESULT $(basename "$f"): $(stat -c %s "$f") bytes; permissions asked: ${P:-none}"
           done
+          # which library asks for a network permission, and that the app's manifest removes it (the manifest merger's own report)
+          M=app/build/outputs/logs/manifest-merger-release-report.txt
+          if [ -f "$M" ]; then
+            grep -A3 -E "^uses-permission#android.permission.(INTERNET|ACCESS_NETWORK_STATE)" "$M" | sed 's/^/MERGER /' || true
+          else
+            echo "MERGER no report at $M"
+          fi
 
       - name: Upload the APK
         uses: actions/upload-artifact@v7
