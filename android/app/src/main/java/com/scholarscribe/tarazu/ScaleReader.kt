@@ -160,13 +160,16 @@ class ScaleReader(ctx: Context) : AutoCloseable {
 class StableRead(private val need: Int, private val minConf: Float) {
     private var last = ""
     private var n = 0
+    /** When the current run of the same sure digits began, on the caller's clock (the frame time passed in); 0 with no run. */
+    var since = 0L
+        private set
 
-    fun push(digits: String, conf: Float): String? {
+    fun push(digits: String, conf: Float, t: Long = 0L): String? {
         if (digits.isEmpty() || conf < minConf) {
-            last = ""; n = 0; return null
+            last = ""; n = 0; since = 0L; return null
         }
         if (digits == last) n++ else {
-            last = digits; n = 1
+            last = digits; n = 1; since = t
         }
         return if (n >= need) digits else null
     }

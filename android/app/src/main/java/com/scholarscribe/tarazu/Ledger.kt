@@ -22,20 +22,36 @@ import kotlin.math.sqrt
 class Ledger(ctx: Context) {
     private val f = File(ctx.filesDir, "ledger.csv")
 
+    init {
+        migrate()
+    }
+
+    /** A record written before the sale stages were logged gets the new head, each old row padded with empty stage fields. */
+    private fun migrate() {
+        if (!f.exists()) return
+        val lines = f.readLines()
+        if (lines.isEmpty() || lines[0] != OLD_HEAD) return
+        val pad = ",".repeat(HEAD.count { it == ',' } - OLD_HEAD.count { it == ',' })
+        f.writeText(HEAD + "\n" + lines.drop(1).filter { it.isNotBlank() }.joinToString("") { it + pad + "\n" })
+    }
+
     data class Sums(val daySales: Int, val dayRs: Double, val monthSales: Int, val monthRs: Double, val monthUpiRs: Double, val month: String)
 
     /**
      * One sale. source: "read" when the weight in the box is the one read off the scale's display, "typed" when the vendor typed
      * or changed it; readKg is what the display reader put in the box (empty if it put nothing). produceMs and displayMs are the
      * median model times of the last 20 frames; h is the phone's battery and heat at the moment of the sale; mandi is the guide shown
-     * (market, its price date, and the km from the phone when the phone knew where it was).
+     * (market, its price date, and the km from the phone when the phone knew where it was). msToQr runs from the sale's start to
+     * the QR on screen, -1 when the sale was never timed; st says where that time went (Stages).
      */
     fun add(item: String, kg: Double, rate: Double, total: Double, mode: String, msToQr: Long, source: String, readKg: String,
-            produceMs: Long, displayMs: Long, h: Health, mandi: String) {
+            produceMs: Long, displayMs: Long, h: Health, mandi: String, st: Stages) {
         val head = if (!f.exists()) HEAD + "\n" else ""
-        f.appendText(head + String.format(Locale.US, "%s,%s,%.3f,%.2f,%.2f,%s,%d,%s,%s,%d,%d,%d,%.1f,%d,%s\n", now("yyyy-MM-dd HH:mm:ss"),
+        fun o(v: Long?) = v?.toString() ?: ""
+        f.appendText(head + String.format(Locale.US, "%s,%s,%.3f,%.2f,%.2f,%s,%d,%s,%s,%d,%d,%d,%.1f,%d,%s,", now("yyyy-MM-dd HH:mm:ss"),
             item.replace(",", " "), kg, rate, total, mode, msToQr, source, readKg, produceMs, displayMs, h.pct, h.tempC, h.thermal,
-            mandi.replace(",", " ")))
+            mandi.replace(",", " ")) + listOf(st.start, o(st.labelMs), o(st.weightMs), o(st.firstReadMs), o(st.rateMs), o(st.qrMs),
+            st.frameMs.toString(), st.workMs.toString()).joinToString(",") + "\n")
     }
 
     fun sums(): Sums {
@@ -62,7 +78,7 @@ class Ledger(ctx: Context) {
     /** The phone check's summary line: sales so far, the median time from produce named to QR shown, and how many weights were read. */
     fun check(): String {
         val rows = if (f.exists()) f.readLines().drop(1).map { it.split(",") }.filter { it.size >= 8 } else emptyList()
-        val ms = rows.mapNotNull { it[6].toLongOrNull() }.filter { it > 0 }.sorted()
+        val ms = rows.mapNotNull { timedMs(it) }.sorted()
         val med = when {
             ms.isEmpty() -> 0L
             ms.size % 2 == 1 -> ms[ms.size / 2]
@@ -74,12 +90,37 @@ class Ledger(ctx: Context) {
             "UPI credits heard and matched to the total %d", rows.size, med, ms.size, read, rows.size, heard)
     }
 
+    /**
+     * A sale's ms_to_qr when it was timed: a row with a sale_start counts from 0 (the QR up the moment the sale began); a row written
+     * before the stages were logged (no sale_start) counts only above 0, as that build wrote 0 for a sale it did not time.
+     */
+    private fun timedMs(c: List<String>): Long? {
+        val v = c[6].toLongOrNull() ?: return null
+        val start = c.getOrNull(START_COL) ?: ""
+        return if (start.isNotEmpty()) v.takeIf { it >= 0 } else v.takeIf { it > 0 }
+    }
+
     private fun now(fmt: String) = SimpleDateFormat(fmt, Locale.US).format(Date())
 
     companion object {
-        const val HEAD = "time,item,weight_kg,rate_rs_per_kg,total_rs,mode,ms_to_qr,weight_source,read_kg,produce_ms,display_ms,battery_pct,battery_c,thermal,mandi_guide"
+        const val OLD_HEAD = "time,item,weight_kg,rate_rs_per_kg,total_rs,mode,ms_to_qr,weight_source,read_kg,produce_ms,display_ms,battery_pct,battery_c,thermal,mandi_guide"
+        const val HEAD = OLD_HEAD + ",sale_start,ms_label,ms_weight,ms_first_read,ms_rate,qr_ms,frame_ms,work_ms"
+        /** The sale_start column: empty on a row written before the stages were logged, or on a sale that was never timed. */
+        const val START_COL = 15
     }
 }
+
+/**
+ * Where one sale's time went, each in ms from the sale's start (signed: a box filled before the start is negative), null when it
+ * does not apply. start: "named" (the produce named), "placed" (the same produce as the sale before: the first frame the scale showed
+ * new produce), "typed" (the vendor's first keystroke while that waited), empty when the sale was never timed. labelMs: the naming's
+ * own wait, from the first frame of the label's run to the name on screen (before the start). weightMs and rateMs: when each box last
+ * changed. firstReadMs: the frame that began the steady run whose weight was billed (so weightMs - firstReadMs is the steady-read
+ * wait). qrMs: drawing the QR. frameMs: the median time between analysed frames; workMs: the median work of one frame (the picture,
+ * the produce model and the display reader), both over the last 20 frames.
+ */
+data class Stages(val start: String, val labelMs: Long?, val weightMs: Long?, val firstReadMs: Long?, val rateMs: Long?, val qrMs: Long?,
+                  val frameMs: Long, val workMs: Long)
 
 /** The phone's battery and heat at one moment: per cent, battery temperature in °C, and Android's thermal status (0 none to 6 shutdown; -1 before Android 10). */
 data class Health(val pct: Int, val tempC: Double, val thermal: Int) {

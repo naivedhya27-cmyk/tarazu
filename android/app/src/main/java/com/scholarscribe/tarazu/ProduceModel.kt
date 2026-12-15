@@ -74,13 +74,16 @@ class ProduceModel(ctx: Context) : AutoCloseable {
 class StableLabel(private val need: Int, private val minProb: Float) {
     private var last: String? = null
     private var n = 0
+    /** When the current run of the same sure label began, on the caller's clock (the frame time passed in); 0 with no run. */
+    var since = 0L
+        private set
 
-    fun push(label: String, prob: Float): String? {
+    fun push(label: String, prob: Float, t: Long = 0L): String? {
         if (prob < minProb) {
-            last = null; n = 0; return null
+            last = null; n = 0; since = 0L; return null
         }
         if (label == last) n++ else {
-            last = label; n = 1
+            last = label; n = 1; since = t
         }
         return if (n >= need) label else null
     }

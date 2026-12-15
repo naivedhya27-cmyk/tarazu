@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.Editable
 import android.text.InputType
@@ -82,10 +83,37 @@ class MainActivity : AppCompatActivity() {
     private var item: String? = null
     private var lastFrameMs = 0L
     private var shownTotal = 0.0
-    private var saleStartMs = 0L
+    /**
+     * A sale's clock, all on SystemClock.elapsedRealtime() (monotonic; the wall clock can be moved by the user or the network).
+     * saleT0 is when the sale began: the produce named; or, for the same produce as the sale just recorded (no new name can come),
+     * the first frame the scale showed new produce; or the vendor's first keystroke while it waited. 0 while it has not begun.
+     * startedBy says which: "named", "placed" or "typed".
+     */
+    private var saleT0 = 0L
+    private var startedBy = ""
+    /** The produce just recorded was named again while its weight was still on the scale: the clock waits for the scale. */
+    private var pending = false
+    /** True while the app itself writes a box (put), so that change is never taken for the vendor's keystroke. */
+    private var quiet = false
+    /** The naming's own wait: from the first frame of the winning label's run to the name on screen; -1 when not named. */
+    private var labelWaitMs = -1L
+    /** When the weight box and the rate box last changed, the QR was last drawn (and how long drawing it took). */
+    private var weightAt = 0L
+    private var rateAt = 0L
+    private var qrAt = 0L
+    private var qrBuildMs = -1L
+    /** The frame that began the steady run whose weight is in the box. */
+    private var firstReadAt = 0L
+    /** The first frame, since the scale was last read empty (or holding the sale just recorded), with other produce on it. */
+    private var firstBusyAt = 0L
+    /** The weight just recorded (< 0: none) and its produce: a steady read of the same load is never billed twice. */
+    private var holdKg = -1.0
+    private var lastItem: String? = null
     /** When the display reader last gave a steady weight (3 frames the same, each sure enough). */
     private var lastSteadyMs = 0L
-    private var msToQr = 0L
+    /** The time between analysed frames, and each frame's own work (picture, produce model, display reader), the last 20. */
+    private val frameGaps = ArrayDeque<Long>()
+    private val workMs = ArrayDeque<Long>()
     /** The weight text the display reader last put in the box; a sale whose box still holds it was weighed by the reader. */
     private var autoWeight: String? = null
     /** Where the phone is, approximately (it never leaves the phone: the app has no internet permission). */
@@ -152,13 +180,8 @@ class MainActivity : AppCompatActivity() {
             weightIn.hint = getString(R.string.reader_off)
         }
 
-        val watcher = object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-            override fun afterTextChanged(s: Editable?) = recompute()
-        }
-        weightIn.addTextChangedListener(watcher)
-        rateIn.addTextChangedListener(watcher)
+        weightIn.addTextChangedListener(stamp(weightIn) { weightAt = it })
+        rateIn.addTextChangedListener(stamp(rateIn) { rateAt = it })
         findViewById<Button>(R.id.btnCash).setOnClickListener { record("cash") }
         findViewById<Button>(R.id.btnUpi).setOnClickListener { record("upi") }
         findViewById<Button>(R.id.btnSetup).setOnClickListener { setupDialog() }
@@ -188,6 +211,30 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun has(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+    /** A box's watcher: notes when the box last changed, starts a waiting sale's clock at the vendor's own keystroke, and recomputes. */
+    private fun stamp(box: EditText, at: (Long) -> Unit) = object : TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+        override fun afterTextChanged(s: Editable?) {
+            val now = SystemClock.elapsedRealtime()
+            at(now)
+            if (pending && !quiet && box.hasFocus()) {
+                saleT0 = now; startedBy = "typed"; pending = false
+            }
+            recompute()
+        }
+    }
+
+    /** The app's own change to a box: stamped like any change, never taken for the vendor's keystroke. */
+    private fun put(box: EditText, text: String) {
+        quiet = true
+        try {
+            box.setText(text)
+        } finally {
+            quiet = false
+        }
+    }
 
     /** The phone's last known place at once, then a fresh fix when Android 11 or later can give one; either is enough for the nearest mandi. */
     @SuppressLint("MissingPermission")
@@ -255,18 +302,24 @@ class MainActivity : AppCompatActivity() {
             val m = model
             val rd = reader
             if (m == null && rd == null) return
-            val now = System.currentTimeMillis()
+            val now = SystemClock.elapsedRealtime()
             if (now - lastFrameMs < FRAME_GAP_MS) return
+            val gap = if (lastFrameMs > 0) now - lastFrameMs else -1L
             lastFrameMs = now
             val bmp = img.toBitmap()
             val rot = img.imageInfo.rotationDegrees
             val r = m?.classify(bmp, rot)
-            val label = r?.let { stable.push(it.label, it.prob) }
+            val label = r?.let { stable.push(it.label, it.prob, now) }
+            val labelSince = stable.since
             val w = rd?.read(bmp, rot, roiNow)
-            val digits = w?.let { steadyWeight.push(it.digits, it.conf) }
+            val digits = w?.let { steadyWeight.push(it.digits, it.conf, now) }
+            val readSince = steadyWeight.since
+            val work = SystemClock.elapsedRealtime() - now
             runOnUiThread {
-                if (r != null) showProduce(r, label)
-                if (w != null) showRead(w, digits)
+                if (gap in 1L until GAP_KEEP_MS) keep(frameGaps, gap)
+                keep(workMs, work)
+                if (r != null) showProduce(r, label, labelSince)
+                if (w != null) showRead(w, digits, readSince, now)
             }
         } catch (e: Exception) {
             runOnUiThread { statusText.text = e.toString() }
@@ -275,7 +328,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showProduce(r: ProduceModel.Result, label: String?) {
+    /**
+     * A new name starts the sale's clock (labelWaitMs is the naming's own wait, from the first frame of the label's run). The produce
+     * just recorded, named again while its weight is still on the scale, does not: that sale begins when the scale shows new produce.
+     */
+    private fun showProduce(r: ProduceModel.Result, label: String?, since: Long) {
         recentMs.addLast(r.ms)
         while (recentMs.size > 20) recentMs.removeFirst()
         showSpeed()
@@ -285,11 +342,18 @@ class MainActivity : AppCompatActivity() {
         }
         if (label == item) return
         item = label
-        saleStartMs = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
+        if (holdKg >= 0 && label == lastItem) {
+            saleT0 = 0L; startedBy = ""; pending = true; labelWaitMs = -1L
+        } else {
+            saleT0 = now; startedBy = "named"; pending = false
+            labelWaitMs = if (since > 0) now - since else -1L
+            holdKg = -1.0
+        }
         itemText.text = getString(R.string.item_fmt, label, 100f * r.prob)
         val own = Prefs.rate(this, label)
         showGuide(label)
-        rateIn.setText(if (own > 0) String.format(Locale.US, "%.2f", own) else "")
+        put(rateIn, if (own > 0) String.format(Locale.US, "%.2f", own) else "")
         recompute()
     }
 
@@ -298,32 +362,57 @@ class MainActivity : AppCompatActivity() {
      * what hides segments most (Low et al. 2024: 81.82% exact under glare against 93.18% in good light), so when the produce is named,
      * the box is empty and no steady read has come for NO_READ_HINT_MS, the vendor is asked to tilt the phone off the shine.
      */
-    private fun showRead(w: ScaleReader.Read, digits: String?) {
+    private fun showRead(w: ScaleReader.Read, digits: String?, since: Long, frameT: Long) {
         readerMs.addLast(w.ms)
         while (readerMs.size > 20) readerMs.removeFirst()
         showSpeed()
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
+        // frame by frame, sure reads only: the scale empty (or still holding the sale just recorded), or other produce on it since when
+        if (w.digits.isNotEmpty() && w.conf >= READ_CUTOFF) {
+            val k = ScaleReader.kg(w.digits, decimals)
+            if (k != null) {
+                if (k <= 0.0 || (holdKg >= 0 && sameLoad(k, holdKg))) firstBusyAt = 0L
+                else if (firstBusyAt == 0L) firstBusyAt = frameT
+            }
+        }
         if (digits == null) {
-            if (item != null && saleStartMs > 0 && weightIn.text.isNullOrEmpty() && !weightIn.hasFocus() &&
-                now - maxOf(lastSteadyMs, saleStartMs) > NO_READ_HINT_MS
+            if (item != null && saleT0 > 0 && weightIn.text.isNullOrEmpty() && !weightIn.hasFocus() &&
+                now - maxOf(lastSteadyMs, saleT0) > NO_READ_HINT_MS
             ) statusText.setText(R.string.tilt_hint)
             return
         }
         lastSteadyMs = now
         if (weightIn.hasFocus()) return
         val kg = ScaleReader.kg(digits, decimals) ?: return
+        if (holdKg >= 0) {
+            if (kg > 0.0 && sameLoad(kg, holdKg)) return   // the produce just recorded, still on the scale: never billed twice
+            holdKg = -1.0                                  // the scale was emptied, or other produce went on
+        }
         if (kg <= 0.0 || kg > MAX_KG) return
         val s = String.format(Locale.US, "%." + decimals + "f", kg)
         if (weightIn.text.toString() != s) {
+            if (pending) {
+                saleT0 = if (firstBusyAt > 0) firstBusyAt else since
+                startedBy = "placed"; pending = false
+            }
             autoWeight = s
-            weightIn.setText(s)
+            firstReadAt = since
+            put(weightIn, s)
         }
     }
+
+    /** The same load within the scale's own wobble: 25 g, or 3% of a big load. */
+    private fun sameLoad(kg: Double, held: Double) = abs(kg - held) <= maxOf(HOLD_TOL_KG, HOLD_TOL_FRAC * held)
 
     private fun median(q: ArrayDeque<Long>): Long {
         if (q.isEmpty()) return 0L
         val s = q.sorted()
         return if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2
+    }
+
+    private fun keep(q: ArrayDeque<Long>, v: Long) {
+        q.addLast(v)
+        while (q.size > 20) q.removeFirst()
     }
 
     private fun showSpeed() {
@@ -337,6 +426,7 @@ class MainActivity : AppCompatActivity() {
         main.removeCallbacks(speakTotal)
         if (total <= 0.0) {
             shownTotal = 0.0
+            qrAt = 0L
             qrView.setImageDrawable(null)
             totalText.text = getString(R.string.total_none)
             return
@@ -347,13 +437,16 @@ class MainActivity : AppCompatActivity() {
             qrView.setImageDrawable(null)
             statusText.setText(R.string.need_vpa)
             shownTotal = total
+            qrAt = 0L
             return
         }
         if (total != shownTotal) {
+            val t0 = SystemClock.elapsedRealtime()
             val note = String.format(Locale.US, "Tarazu %s %.3f kg", item ?: "sale", kg)
             qrView.setImageBitmap(Upi.qr(Upi.link(vpa, Prefs.name(this).ifEmpty { "Vendor" }, total, note)))
             shownTotal = total
-            msToQr = if (saleStartMs > 0) System.currentTimeMillis() - saleStartMs else 0
+            qrAt = SystemClock.elapsedRealtime()
+            qrBuildMs = qrAt - t0
             statusText.text = getString(R.string.qr_ready)
         }
         main.postDelayed(speakTotal, SPEAK_AFTER_MS)
@@ -379,15 +472,36 @@ class MainActivity : AppCompatActivity() {
         val source = if (auto != null && typed == auto) "read" else "typed"
         val g = lastGuide
         val guide = if (g == null) "" else g.market + " " + g.date + (g.km?.let { String.format(Locale.US, " %.0f km", it) } ?: "")
-        ledger.add(item ?: "", kg, rate, shownTotal, mode, msToQr, source, auto ?: "", median(recentMs), median(readerMs), Health.now(this), guide)
+        // ms_to_qr from the sale's start to the QR now on screen; 0 when the QR was up the moment the sale began, -1 when never timed
+        val t0 = saleT0
+        val timed = t0 > 0 && qrAt > 0
+        val msToQr = if (timed) maxOf(0L, qrAt - t0) else -1L
+        fun rel(t: Long): Long? = if (timed && t > 0) t - t0 else null
+        val st = Stages(
+            if (timed) startedBy else "",
+            if (timed && startedBy == "named" && labelWaitMs >= 0) labelWaitMs else null,
+            if (typed.isNotEmpty()) rel(weightAt) else null,
+            if (source == "read") rel(firstReadAt) else null,
+            if (rateIn.text.isNotEmpty()) rel(rateAt) else null,
+            if (qrAt > 0 && qrBuildMs >= 0) qrBuildMs else null,
+            median(frameGaps), median(workMs)
+        )
+        ledger.add(item ?: "", kg, rate, shownTotal, mode, msToQr, source, auto ?: "", median(recentMs), median(readerMs), Health.now(this), guide, st)
         item?.let { if (rate > 0) Prefs.setRate(this, it, rate) }
         statusText.text = getString(if (mode.startsWith("upi")) R.string.saved_upi else R.string.saved_cash, shownTotal)
         main.removeCallbacks(speakTotal)
+        // the produce stays on the scale a moment after the sale: its weight is held, and the next sale starts clean (no old rate)
+        lastItem = item
+        holdKg = if (kg > 0) kg else -1.0
+        firstBusyAt = 0L
         shownTotal = 0.0
-        saleStartMs = 0
+        saleT0 = 0L; startedBy = ""; pending = false; labelWaitMs = -1L
         item = null
         autoWeight = null
-        weightIn.setText("")
+        firstReadAt = 0L
+        put(weightIn, "")
+        put(rateIn, "")
+        qrAt = 0L
         qrView.setImageDrawable(null)
         showDay()
     }
@@ -409,15 +523,25 @@ class MainActivity : AppCompatActivity() {
         val soc = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MANUFACTURER + " " + Build.SOC_MODEL else Build.HARDWARE
         val head = String.format(
             Locale.US, "Tarazu phone check %s\nphone %s %s, Android %s (SDK %d), %s, %d cores, %.1f GB RAM\n" +
-                "produce model %s, display reader %s, location %s, %d mandis on the map\nvoice %s, %d totals spoken\n%s\n",
+                "produce model %s, display reader %s, location %s, %d mandis on the map\nvoice %s, %d totals spoken\napp %s\n%s\n",
             SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date()), Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE,
             Build.VERSION.SDK_INT, soc, Runtime.getRuntime().availableProcessors(), mem.totalMem / 1e9,
             if (model != null) "on" else "off", if (reader != null) "on" else "off", if (hereLat != null) "known" else "unknown",
-            mandi.size, voice.lang(), voice.said, ledger.check()
+            mandi.size, voice.lang(), voice.said, appVersion(), ledger.check()
         )
         val text = head + "\nledger.csv\n" + ledger.text() + "\nhealth.csv\n" + health.text()
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_SUBJECT, "Tarazu phone check").putExtra(Intent.EXTRA_TEXT, text)
         startActivity(Intent.createChooser(send, getString(R.string.check_share)))
+    }
+
+    /** This build's version name and code, so a phone check says which APK made its numbers. */
+    @Suppress("DEPRECATION")
+    private fun appVersion(): String = try {
+        val p = packageManager.getPackageInfo(packageName, 0)
+        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) p.longVersionCode else p.versionCode.toLong()
+        "${p.versionName} ($code)"
+    } catch (e: Exception) {
+        "unknown (0)"
     }
 
     private fun setupDialog() {
@@ -462,5 +586,9 @@ class MainActivity : AppCompatActivity() {
         private const val READ_CUTOFF = 0.75f
         private const val MAX_KG = 60.0
         private const val NO_READ_HINT_MS = 2500L
+        private const val HOLD_TOL_KG = 0.025
+        private const val HOLD_TOL_FRAC = 0.03
+        /** A gap between analysed frames longer than this is the app paused, not a frame. */
+        private const val GAP_KEEP_MS = 5_000L
     }
 }

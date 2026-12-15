@@ -27,10 +27,13 @@ The app is in [`android/`](android/): Kotlin, CameraX 1.5.3, ONNX Runtime 1.32.0
 4. The QR carries the exact amount, and the phone says the total in Hindi (in Indian English when the phone has no Hindi voice).
 5. When the UPI credit notice lands, Tarazu marks the sale paid, but only when the amount is the exact total.
 6. Every sale goes into the day book on the phone: item, kg, rate, total, cash or UPI, and the time from named to QR.
+7. Once a sale is saved, the weight still on the scale is held, so it is never billed twice, and the rate box starts empty for the next vegetable. When the next sale is the same vegetable, so no new name comes, its clock starts at the first frame the scale shows new produce.
 
 ### The phone check
 
-A long press on "Month's record" shares one text: the phone's chip, cores and memory; every sale with its time to QR and where its weight came from (read or typed); the model times; the battery and heat, every minute; the voice used; the mandi picked. Round 2's time per sale is measured from it, on a real phone at a real scale.
+A long press on "Month's record" shares one text: the app's version; the phone's chip, cores and memory; every sale with its time to QR, where its weight came from (read or typed) and where its seconds went; the model times; the battery and heat, every minute; the voice used; the mandi picked. Round 2's time per sale is measured from it, on a real phone at a real scale.
+
+Each sale's seconds are logged by stage on Android's monotonic clock, `SystemClock.elapsedRealtime()`, which the user or the network cannot move. The stages are: the naming's own wait, the moments the weight and the rate came in, the frame that began the steady weight read, drawing the QR, and the time between analysed frames against one frame's own work. A sale whose QR was already up when it began counts as 0 ms. A sale that was never named is left out.
 
 ## The problem, in official numbers
 
