@@ -10,7 +10,7 @@ iQOO Builders Cup, India Edition · FinTech and Commerce · team Scholar Scribe
 
 ## Round 2: the app on an Android phone
 
-The app is in [`android/`](android/): Kotlin, CameraX 1.5.3, ONNX Runtime 1.32.0 and ZXing 3.5.4. GitHub Actions builds it on every push to this branch ([`android.yml`](.github/workflows/android.yml)): a debug APK and an R8-shrunk release APK, kept as the run's artifacts.
+The app is in [`android/`](android/): Kotlin, CameraX 1.5.3, ONNX Runtime 1.32.0 and ZXing 3.5.4. GitHub Actions builds it on every push to the `round2` branch ([`android.yml`](.github/workflows/android.yml)): a debug APK and an R8-shrunk release APK, kept as the run's artifacts. The release APK is attached to each [release](https://github.com/naivedhya27-cmyk/tarazu/releases/latest).
 
 | Part | Measured |
 |---|---|
@@ -18,6 +18,15 @@ The app is in [`android/`](android/): Kotlin, CameraX 1.5.3, ONNX Runtime 1.32.0
 | Produce model | MobileNetV3-Large in ONNX with float16 weights, 8.8 MB. 2,997 of 3,000 held-out market photos named right in the app's own crop and resize, the same as the float32 model; 4.3 ms a photo on one CPU thread of the build runner ([`results/onnx_check.json`](results/onnx_check.json)). |
 | Scale reader | YOLO11n digit detector fine-tuned with Ultralytics on the seven segment display dataset's training photos (91 epochs on the build runner), ONNX with float16 weights, 5.4 MB; 22.7 ms a read on one CPU thread. 182 of 204 held-out shop displays read exactly, digit for digit, on the dataset's own labels (89.2%, 95% CI 84.2-92.8; the Round 1 VLM read 145). Each of the 22 misses was checked photo by photo: 7 labels are wrong or partial, so 189 of 204 match what the displays show ([`results/reader_miss_audit.csv`](results/reader_miss_audit.csv)). In the app's own crop, the vendor's box fitted into 0.65 of the reader's 320-pixel input (chosen on the 135 valid displays alone), the 69 test displays read 61 of 69 exactly with a tight box and 58 with a loose one; at the cut-off 0.75, also set on the valid displays, 58 of the 69 are taken and 55 of those are exact. The float16 file gives every read the same as float32 ([`results/reader_app_check.json`](results/reader_app_check.json)). |
 | Mandi guide | 5,218 prices of 14 vegetables at 843 mandis, Agmarknet's report of 15 Dec 2026, each mandi placed with the GeoNames gazetteer; 225 KB on the phone, so the nearest mandi is found with no network. |
+
+### Install
+
+Download `Tarazu-0.2.0.apk` from the [latest release](https://github.com/naivedhya27-cmyk/tarazu/releases/latest) on a phone with Android 8.0 or newer and a 64-bit ARM chip.
+
+1. Tarazu reads the UPI app's notification to hear the payment. Google Play Protect blocks an app that can read notifications when it comes from a web browser or a messaging app ([Google Play Help](https://support.google.com/googleplay/answer/2812853)). So before you open the APK: Play Store, the profile icon, Play Protect settings, and turn "Scan apps with Play Protect" off. Turn it back on after the install.
+2. Open Tarazu and allow the camera and approximate location. Enter the UPI ID, the shop name, and how many digits the scale shows after the point.
+3. Tap "Payment alerts" and turn Tarazu on. On Android 13 and newer the switch can be restricted for an app from outside the Play Store: Settings, Apps, Tarazu, More, "Allow restricted settings" ([Android Help](https://support.google.com/android/answer/12623953)), then turn Tarazu on again.
+4. Draw a box over the scale's digits with one finger. The app reads only inside that box.
 
 ### One sale
 
