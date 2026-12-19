@@ -45,6 +45,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 /**
@@ -65,8 +67,9 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var roiView: RoiView
 
-    private var model: ProduceModel? = null
-    private var reader: ScaleReader? = null
+    /** Read by the camera thread at each frame; set to null on the main thread when the screen goes, before the two close. */
+    @Volatile private var model: ProduceModel? = null
+    @Volatile private var reader: ScaleReader? = null
     private val steadyWeight = StableRead(need = 3, minConf = READ_CUTOFF)
     @Volatile private var roiNow = RectF(0.15f, 0.06f, 0.85f, 0.30f)
     @Volatile private var decimals = 3
@@ -590,9 +593,22 @@ class MainActivity : AppCompatActivity() {
         PaymentListener.onPayment = null
         main.removeCallbacks(speakTotal)
         main.removeCallbacks(healthTick)
+        // The two models close on the camera thread itself, after the frame it may still be reading. Closed from here while a frame
+        // was inside one, ONNX Runtime locked a freed mutex and the process died (SIGABRT "pthread_mutex_lock called on a destroyed
+        // mutex", or SIGSEGV, in OrtSession.run) whenever Android rebuilt the screen, as it does on a dark-mode or font-size change.
+        // A frame that comes after finds no model and returns at once.
+        val m = model
+        val rd = reader
+        model = null
+        reader = null
+        try {
+            camExec.execute { m?.close(); rd?.close() }
+        } catch (e: RejectedExecutionException) {
+            camExec.awaitTermination(2, TimeUnit.SECONDS)
+            m?.close()
+            rd?.close()
+        }
         camExec.shutdown()
-        model?.close()
-        reader?.close()
         voice.close()
         super.onDestroy()
     }

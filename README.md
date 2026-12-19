@@ -21,11 +21,11 @@ The app is in [`android/`](android/): Kotlin, CameraX 1.5.3, ONNX Runtime 1.32.0
 
 ### Install
 
-Download `Tarazu-0.2.0.apk` from the [latest release](https://github.com/naivedhya27-cmyk/tarazu/releases/latest) on a phone with Android 8.0 or newer and a 64-bit ARM chip.
+Download `Tarazu-0.2.2.apk` from the [latest release](https://github.com/naivedhya27-cmyk/tarazu/releases/latest) on a phone with Android 8.0 or newer and a 64-bit ARM chip. If Tarazu 0.2.0 is on the phone, uninstall it first: it was signed with another key, so a newer build will not install over it.
 
 1. Tarazu reads the UPI app's notification to hear the payment. Google Play Protect blocks an app that can read notifications when it comes from a web browser or a messaging app ([Google Play Help](https://support.google.com/googleplay/answer/2812853)). So before you open the APK: Play Store, the profile icon, Play Protect settings, and turn "Scan apps with Play Protect" off. Turn it back on after the install.
 2. Open Tarazu and allow the camera and approximate location. Enter the UPI ID, the shop name, and how many digits the scale shows after the point.
-3. Tap "Payment alerts" and turn Tarazu on. On Android 13 and newer the switch can be restricted for an app from outside the Play Store: Settings, Apps, Tarazu, More, "Allow restricted settings" ([Android Help](https://support.google.com/android/answer/12623953)), then turn Tarazu on again.
+3. Tap "Payment alerts" and turn Tarazu on. On Android 13 and newer the switch can be restricted for an app from outside the Play Store: Settings, Apps, Tarazu, More, "Allow restricted settings" ([Android Help](https://support.google.com/android/answer/12623953)), then turn Tarazu on again. The UPI app's own notifications must be on too: a payment that posts no notification cannot be heard.
 4. Draw a box over the scale's digits with one finger. The app reads only inside that box.
 
 ### One sale
