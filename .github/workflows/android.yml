@@ -20,8 +20,8 @@ jobs:
         uses: actions/checkout@v7
 
       # the libraries Gradle fetched last time, kept between builds: fewer calls to Maven Central, which answered 429 Too Many
-      # Requests on 15 Dec 2026; a miss only means a full fetch, so the build never stops on the cache. The debug key is kept too:
-      # the APK is signed with it, and a fresh runner makes a new one, so a new build would not install over the one on his phone
+      # Requests on 15 Dec 2026; a miss only means a full fetch, so the build never stops on the cache. The release APK is signed
+      # with the release key from the repository's secrets (next steps), not with anything kept here
       - name: Gradle files kept between builds
         uses: actions/cache@v6
         continue-on-error: true
@@ -55,9 +55,22 @@ jobs:
         id: release
         continue-on-error: true
         working-directory: android
+        env:
+          TARAZU_KEYSTORE_B64: ${{ secrets.TARAZU_KEYSTORE_B64 }}
+          TARAZU_KEYSTORE_PASSWORD: ${{ secrets.TARAZU_KEYSTORE_PASSWORD }}
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
+          # the one release key, from this repository's Actions secrets (never in the repo): every release installs over the last.
+          # Without the secret (a fork) the build signs with the debug key and says so here.
+          if [ -n "$TARAZU_KEYSTORE_B64" ]; then
+            printf '%s' "$TARAZU_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/tarazu_release.p12"
+            export TARAZU_KEYSTORE="$RUNNER_TEMP/tarazu_release.p12"
+            echo "RESULT signing: the release key"
+          else
+            echo "RESULT signing: no release key in this repository's secrets, so the debug key"
+          fi
           ./gradlew --no-daemon --stacktrace assembleRelease
+          rm -f "$RUNNER_TEMP/tarazu_release.p12"
 
       - name: APK and model sizes, and the permissions each APK asks for
         working-directory: android
@@ -72,6 +85,8 @@ jobs:
             # the merged manifest's own word: a library that adds INTERNET would show here
             P=$("$BT/aapt2" dump permissions "$f" 2>/dev/null | grep -o "uses-permission: name='[^']*'" | sed "s/uses-permission: name='//;s/'$//" | tr '\n' ' ')
             echo "RESULT $(basename "$f"): $(stat -c %s "$f") bytes; permissions asked: ${P:-none}"
+            # the signer's certificate, as Android will compare it on an update
+            "$BT/apksigner" verify --print-certs "$f" 2>/dev/null | grep -E "Signer #1 certificate (DN|SHA-256)" | sed "s/^/SIGNER $(basename "$f"): /" || true
           done
           # which library asks for a network permission, and that the app's manifest removes it (the manifest merger's own report)
           M=app/build/outputs/logs/manifest-merger-release-report.txt

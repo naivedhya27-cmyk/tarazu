@@ -21,13 +21,28 @@ android {
         }
     }
 
+    signingConfigs {
+        // the one release key: the build reads it from the repository's Actions secrets (never in this public repo), so every release
+        // is signed alike and installs over the last; a build without it (a fork, a desk build) is signed with the debug key
+        val ks = System.getenv("TARAZU_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+        if (ks != null) {
+            create("release") {
+                storeFile = ks
+                storePassword = System.getenv("TARAZU_KEYSTORE_PASSWORD")
+                keyAlias = "tarazu"
+                keyPassword = System.getenv("TARAZU_KEYSTORE_PASSWORD")
+                storeType = "pkcs12"
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // shrunk with R8; signed with the debug key so it installs straight from a link (no store upload in this round)
+            // shrunk with R8; signed with the release key so it installs straight from a link (no store upload in this round)
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
