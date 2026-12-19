@@ -15,6 +15,8 @@
     <string name="upi_paid">UPI paid</string>
     <string name="saved_upi">Saved: Rs %1$.2f by UPI</string>
     <string name="saved_cash">Saved: Rs %1$.2f in cash</string>
+    <string name="saved_upi_unheard">Saved: Rs %1$.2f by UPI, not confirmed</string>
+    <string name="upi_not_heard">Rs %1$.2f not received yet: no credit heard from the payment app. Wait for it, or hold UPI to save it unconfirmed.</string>
     <string name="other_payment">Payment of Rs %1$.2f heard; it is not this sale\'s total</string>
     <string name="nothing_to_record">No total yet</string>
     <string name="day_fmt">Today %1$d sales, Rs %2$.2f · This month Rs %3$.2f (UPI Rs %4$.2f)</string>

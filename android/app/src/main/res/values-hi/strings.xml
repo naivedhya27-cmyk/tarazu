@@ -9,6 +9,8 @@
     <string name="upi_paid">UPI मिला</string>
     <string name="saved_upi">दर्ज: Rs %1$.2f UPI से</string>
     <string name="saved_cash">दर्ज: Rs %1$.2f नकद</string>
+    <string name="saved_upi_unheard">दर्ज: Rs %1$.2f UPI से, बिना पुष्टि</string>
+    <string name="upi_not_heard">Rs %1$.2f अभी नहीं आए: पेमेंट ऐप से क्रेडिट नहीं सुना। इंतज़ार करें, या बिना पुष्टि दर्ज करने के लिए UPI दबाए रखें।</string>
     <string name="nothing_to_record">अभी कुल रकम नहीं है</string>
     <string name="day_fmt">आज %1$d बिक्री, Rs %2$.2f · इस महीने Rs %3$.2f (UPI Rs %4$.2f)</string>
     <string name="share">महीने का हिसाब</string>

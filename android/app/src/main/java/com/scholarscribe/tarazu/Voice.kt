@@ -37,6 +37,11 @@ class Voice(ctx: Context) : TextToSpeech.OnInitListener {
         say(if (hindi) "$r रुपये का पेमेंट मिल गया" else "Payment of $r rupees received")
     }
 
+    /** UPI pressed before the payment app's credit was heard. */
+    fun notYet() {
+        say(if (hindi) "पैसा अभी नहीं आया" else "Payment not received yet")
+    }
+
     fun say(s: String): Boolean = ready && tts.speak(s, TextToSpeech.QUEUE_FLUSH, null, "tarazu") == TextToSpeech.SUCCESS
 
     /** The voice in use, for the phone check. */

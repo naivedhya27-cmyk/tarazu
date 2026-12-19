@@ -64,7 +64,7 @@ class Ledger(ctx: Context) {
             val rs = c[4].toDoubleOrNull() ?: 0.0
             if (c[0].startsWith(month)) {
                 ms++; mr += rs
-                if (c[5].startsWith("upi")) mu += rs   // "upi" pressed, "upi_heard" matched from the payment app's notification
+                if (c[5].startsWith("upi")) mu += rs   // "upi_heard" matched from the payment app's notification, "upi_unheard" saved by a long press (not confirmed), "upi" pressed (0.2.0)
             }
             if (c[0].startsWith(day)) {
                 ds++; dr += rs

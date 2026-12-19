@@ -13,8 +13,8 @@ android {
         applicationId = "com.scholarscribe.tarazu"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.2.1"
         ndk {
             // phones only: every current Android phone is arm64
             abiFilters += listOf("arm64-v8a")

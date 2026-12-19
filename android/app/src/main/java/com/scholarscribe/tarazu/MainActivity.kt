@@ -183,7 +183,9 @@ class MainActivity : AppCompatActivity() {
         weightIn.addTextChangedListener(stamp(weightIn) { weightAt = it })
         rateIn.addTextChangedListener(stamp(rateIn) { rateAt = it })
         findViewById<Button>(R.id.btnCash).setOnClickListener { record("cash") }
-        findViewById<Button>(R.id.btnUpi).setOnClickListener { record("upi") }
+        val upi = findViewById<Button>(R.id.btnUpi)
+        upi.setOnClickListener { upiPressed() }
+        upi.setOnLongClickListener { record("upi_unheard"); true }
         findViewById<Button>(R.id.btnSetup).setOnClickListener { setupDialog() }
         findViewById<Button>(R.id.btnAlerts).setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
         val share = findViewById<Button>(R.id.btnShare)
@@ -452,6 +454,20 @@ class MainActivity : AppCompatActivity() {
         main.postDelayed(speakTotal, SPEAK_AFTER_MS)
     }
 
+    /**
+     * A UPI sale is marked paid only when the payment app's own credit notice is heard (paymentSeen). A press of UPI before that saves
+     * nothing: the vendor is told the money has not come, so a customer's fake "paid" screen cannot close the sale. A long press saves
+     * it as "upi_unheard" (UPI, not confirmed), kept apart from the heard credits in the day book.
+     */
+    private fun upiPressed() {
+        if (shownTotal <= 0) {
+            Toast.makeText(this, R.string.nothing_to_record, Toast.LENGTH_SHORT).show(); return
+        }
+        main.removeCallbacks(speakTotal)
+        voice.notYet()
+        statusText.text = getString(R.string.upi_not_heard, shownTotal)
+    }
+
     private fun paymentSeen(amount: Double) {
         if (shownTotal > 0 && abs(amount - shownTotal) < 0.005) {
             voice.paid(amount)
@@ -488,7 +504,11 @@ class MainActivity : AppCompatActivity() {
         )
         ledger.add(item ?: "", kg, rate, shownTotal, mode, msToQr, source, auto ?: "", median(recentMs), median(readerMs), Health.now(this), guide, st)
         item?.let { if (rate > 0) Prefs.setRate(this, it, rate) }
-        statusText.text = getString(if (mode.startsWith("upi")) R.string.saved_upi else R.string.saved_cash, shownTotal)
+        statusText.text = getString(when (mode) {
+            "cash" -> R.string.saved_cash
+            "upi_unheard" -> R.string.saved_upi_unheard
+            else -> R.string.saved_upi
+        }, shownTotal)
         main.removeCallbacks(speakTotal)
         // the produce stays on the scale a moment after the sale: its weight is held, and the next sale starts clean (no old rate)
         lastItem = item
