@@ -1,11 +1,14 @@
 package com.scholarscribe.tarazu
 
+import android.app.ActivityManager
+import android.app.ApplicationStartInfo
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.RectF
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Debug
 import android.os.PowerManager
 import org.json.JSONObject
 import java.io.File
@@ -137,14 +140,66 @@ data class Health(val pct: Int, val tempC: Double, val thermal: Int) {
     }
 }
 
-/** Battery and heat once a minute while Tarazu is open, with the median model times, for the phone check. */
+/**
+ * Battery and heat once a minute and at every sale while Tarazu is open, with the median model times and the app's own memory (total
+ * PSS, as Android's meminfo counts it), for the phone check. note: "minute", "sale", or "cold_start_ttid_ms=<n>", the time from launch
+ * to the first frame from Android's own launch record (Android 15 and later), one row per cold start.
+ */
 class HealthLog(ctx: Context) {
     private val f = File(ctx.filesDir, "health.csv")
+    private val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
 
-    fun add(h: Health, produceMs: Long, displayMs: Long) {
-        val head = if (!f.exists()) "time,battery_pct,battery_c,thermal,produce_ms,display_ms\n" else ""
-        f.appendText(head + String.format(Locale.US, "%s,%d,%.1f,%d,%d,%d\n", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()),
-            h.pct, h.tempC, h.thermal, produceMs, displayMs))
+    init {
+        // 0.2.0 wrote six columns: its rows get the two new ones empty
+        if (f.exists()) {
+            val lines = f.readLines()
+            if (lines.isNotEmpty() && lines[0] == OLD_HEAD) {
+                f.writeText(HEAD + "\n" + lines.drop(1).filter { it.isNotBlank() }.joinToString("") { "$it,,\n" })
+            }
+        }
+    }
+
+    fun add(h: Health, produceMs: Long, displayMs: Long, note: String = "minute") {
+        val head = if (!f.exists()) HEAD + "\n" else ""
+        f.appendText(head + String.format(Locale.US, "%s,%d,%.1f,%d,%d,%d,%.1f,%s\n", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()),
+            h.pct, h.tempC, h.thermal, produceMs, displayMs, pssMb(), note))
+    }
+
+    private fun pssMb(): Double {
+        val mi = Debug.MemoryInfo()
+        Debug.getMemoryInfo(mi)
+        return mi.totalPss / 1024.0
+    }
+
+    /** Each cold start Android recorded since the last one written: launch to first frame (TTID), from the system's own timestamps. */
+    fun starts(c: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
+        val list = try {
+            am.getHistoricalProcessStartReasons(10)
+        } catch (e: Exception) {
+            return
+        }
+        var last = Prefs.lastStart(c)
+        list.filter { it.startType == ApplicationStartInfo.START_TYPE_COLD }
+            .mapNotNull { s ->
+                val ts = s.startupTimestamps
+                val launch = ts[ApplicationStartInfo.START_TIMESTAMP_LAUNCH]
+                val first = ts[ApplicationStartInfo.START_TIMESTAMP_FIRST_FRAME]
+                if (launch != null && first != null && first > launch) launch to (first - launch) / 1_000_000 else null
+            }
+            .sortedBy { it.first }
+            .forEach { (launch, ms) ->
+                if (launch > last) {
+                    add(Health.now(c), -1, -1, "cold_start_ttid_ms=$ms")
+                    last = launch
+                }
+            }
+        Prefs.setLastStart(c, last)
+    }
+
+    companion object {
+        const val OLD_HEAD = "time,battery_pct,battery_c,thermal,produce_ms,display_ms"
+        const val HEAD = "$OLD_HEAD,pss_mb,note"
     }
 
     fun text(): String = if (f.exists()) f.readText() else ""
@@ -157,6 +212,8 @@ object Prefs {
     fun name(c: Context): String = sp(c).getString("name", "") ?: ""
     fun setVendor(c: Context, vpa: String, name: String) = sp(c).edit().putString("vpa", vpa.trim()).putString("name", name.trim()).apply()
     fun rate(c: Context, item: String): Double = sp(c).getFloat("rate_$item", 0f).toDouble()
+    fun lastStart(c: Context): Long = sp(c).getLong("last_start_ns", 0L)
+    fun setLastStart(c: Context, ns: Long) = sp(c).edit().putLong("last_start_ns", ns).apply()
     fun setRate(c: Context, item: String, r: Double) = sp(c).edit().putFloat("rate_$item", r.toFloat()).apply()
     fun roi(c: Context): RectF = sp(c).let { RectF(it.getFloat("roi_l", 0.15f), it.getFloat("roi_t", 0.06f), it.getFloat("roi_r", 0.85f), it.getFloat("roi_b", 0.30f)) }
     fun setRoi(c: Context, r: RectF) = sp(c).edit().putFloat("roi_l", r.left).putFloat("roi_t", r.top).putFloat("roi_r", r.right).putFloat("roi_b", r.bottom).apply()

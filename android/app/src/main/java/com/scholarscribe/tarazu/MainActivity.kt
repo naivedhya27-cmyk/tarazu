@@ -123,6 +123,7 @@ class MainActivity : AppCompatActivity() {
     private val speakTotal = Runnable { if (shownTotal > 0) voice.total(shownTotal) }
     private val healthTick = object : Runnable {
         override fun run() {
+            health.starts(this@MainActivity)
             health.add(Health.now(this@MainActivity), median(recentMs), median(readerMs))
             main.postDelayed(this, HEALTH_EVERY_MS)
         }
@@ -503,6 +504,7 @@ class MainActivity : AppCompatActivity() {
             median(frameGaps), median(workMs)
         )
         ledger.add(item ?: "", kg, rate, shownTotal, mode, msToQr, source, auto ?: "", median(recentMs), median(readerMs), Health.now(this), guide, st)
+        health.add(Health.now(this), median(recentMs), median(readerMs), "sale")
         item?.let { if (rate > 0) Prefs.setRate(this, it, rate) }
         statusText.text = getString(when (mode) {
             "cash" -> R.string.saved_cash
