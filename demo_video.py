@@ -1,6 +1,6 @@
 # demo_video.py - the Tarazu demo video, built only from the real run: the real photos (Wikimedia Commons, Kaggle test split), the run's own
 # result cards, and the numbers read from the run files. Silent, 1280x720, H.264. Also writes a poster frame and one check frame per scene.
-# Use: python -P demo_video.py --lane D:/iqoo_lane --out <dir for demo.mp4 + poster.jpg> --check <dir> --ffmpeg <ffmpeg.exe> --hand <Caveat.ttf>
+# Use: python -P demo_video.py --lane <lane dir> --out <dir for demo.mp4 + poster.jpg> --check <dir> --ffmpeg <ffmpeg.exe> --hand <Caveat.ttf>
 import argparse, csv, json, os, random, subprocess
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance, ImageChops
 
