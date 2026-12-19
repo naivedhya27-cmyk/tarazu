@@ -186,7 +186,7 @@ def s_results():
         for ln in lines[:k]: text_hl(d, (56, y), ln, serif(32)); y += 62
         d.text((56, 404), "github.com/naivedhya27-cmyk/tarazu", fill=INK, font=serifi(30))
         if k == len(lines):
-            n = hand_note("next: on the iQOO 16, offline at the cart", 40, BLUE, angle=-2); sheet.paste(n, (270, 446), n)
+            n = hand_note("next: on the phone, offline at the cart", 40, BLUE, angle=-2); sheet.paste(n, (270, 446), n)
         place(f, sheet, 640, 368, angle=-0.6)
         out.append(f)
     return out
