@@ -14,10 +14,16 @@ import java.nio.FloatBuffer
  * RGB in 0..1; the input scaling and the softmax are inside the model.
  */
 class ProduceModel(ctx: Context) : AutoCloseable {
-    data class Result(val label: String, val prob: Float, val ms: Long)
+    /**
+     * label and prob: the head's top class and its probability. cos: how like any of the 15 vegetables the picture is at all, the
+     * largest cosine of its features to the 15 class centres (everyday pictures with no produce sit near 0, market photos near 0.7);
+     * NaN with a model that has no "cos" output, and then every frame passes as before.
+     */
+    data class Result(val label: String, val prob: Float, val cos: Float, val ms: Long)
 
     private val env: OrtEnvironment = OrtEnvironment.getEnvironment()
     private val session: OrtSession
+    private val hasCos: Boolean
     val labels: List<String> = ctx.assets.open("labels.txt").bufferedReader().readLines().map { it.trim() }.filter { it.isNotEmpty() }
     private val px = IntArray(SIZE * SIZE)
     private val buf: FloatBuffer = FloatBuffer.allocate(3 * SIZE * SIZE)
@@ -26,6 +32,7 @@ class ProduceModel(ctx: Context) : AutoCloseable {
         val opts = OrtSession.SessionOptions()
         opts.setIntraOpNumThreads(4)
         session = env.createSession(ctx.assets.open(MODEL).readBytes(), opts)
+        hasCos = COS in session.outputNames
     }
 
     fun classify(frame: Bitmap, rotation: Int): Result {
@@ -48,15 +55,23 @@ class ProduceModel(ctx: Context) : AutoCloseable {
             a[2 * plane + i] = (c and 0xFF) / 255f
         }
         buf.rewind()
+        var cos = Float.NaN
         val p: FloatArray = OnnxTensor.createTensor(env, buf, longArrayOf(1, 3, SIZE.toLong(), SIZE.toLong())).use { t ->
             session.run(mapOf(INPUT to t)).use { out ->
+                if (hasCos) {
+                    @Suppress("UNCHECKED_CAST")
+                    val c = (out.get(COS).get().value as Array<FloatArray>)[0]
+                    var best = c[0]
+                    for (v in c) if (v > best) best = v
+                    cos = best
+                }
                 @Suppress("UNCHECKED_CAST")
                 (out[0].value as Array<FloatArray>)[0].clone()
             }
         }
         var k = 0
         for (j in p.indices) if (p[j] > p[k]) k = j
-        return Result(labels[k], p[k], (System.nanoTime() - t0) / 1_000_000)
+        return Result(labels[k], p[k], cos, (System.nanoTime() - t0) / 1_000_000)
     }
 
     override fun close() {
@@ -67,19 +82,24 @@ class ProduceModel(ctx: Context) : AutoCloseable {
         const val SIZE = 224
         const val MODEL = "produce_mnv3.onnx"
         const val INPUT = "image"
+        const val COS = "cos"
     }
 }
 
-/** A label counts once the same one has come with high confidence in a row, so a hand passing the camera changes nothing. */
-class StableLabel(private val need: Int, private val minProb: Float) {
+/**
+ * A label counts once the same one has come with high confidence in a row, so a hand passing the camera changes nothing. A frame that
+ * looks like no vegetable at all (cos under minCos: a gate, a wall, a face) breaks the run as an unsure frame does, so the class the
+ * head leans to when nothing fits (potato) is not named for it.
+ */
+class StableLabel(private val need: Int, private val minProb: Float, private val minCos: Float = 0f) {
     private var last: String? = null
     private var n = 0
     /** When the current run of the same sure label began, on the caller's clock (the frame time passed in); 0 with no run. */
     var since = 0L
         private set
 
-    fun push(label: String, prob: Float, t: Long = 0L): String? {
-        if (prob < minProb) {
+    fun push(label: String, prob: Float, t: Long = 0L, cos: Float = Float.NaN): String? {
+        if (prob < minProb || cos < minCos) {
             last = null; n = 0; since = 0L; return null
         }
         if (label == last) n++ else {

@@ -92,7 +92,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var health: HealthLog
     private lateinit var mandi: MandiRates
     private val camExec: ExecutorService = Executors.newSingleThreadExecutor()
-    private val stable = StableLabel(need = 3, minProb = 0.80f)
+    private val stable = StableLabel(need = 3, minProb = 0.80f, minCos = MIN_COS)
     private val main = Handler(Looper.getMainLooper())
     private val recentMs = ArrayDeque<Long>()
 
@@ -342,7 +342,7 @@ class MainActivity : AppCompatActivity() {
             val bmp = img.toBitmap()
             val rot = img.imageInfo.rotationDegrees
             val r = m?.classify(bmp, rot)
-            val label = r?.let { stable.push(it.label, it.prob, now) }
+            val label = r?.let { stable.push(it.label, it.prob, now, it.cos) }
             val labelSince = stable.since
             val w = when {
                 rd == null -> null
@@ -687,6 +687,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        /**
+         * A frame is named only when its picture looks like a vegetable at all: the cosine of its features to the nearest of the 15
+         * class centres at least this, the value that keeps 99.5% of the 3,000 validation photos. With it, none of 176 everyday photos
+         * with no produce (gates, walls, cars, hands) is named, against 19 at 0.80 alone, and 98.9% of the 3,000 test photos are still
+         * named right (99.7% without it). On 100 vegetable photos from another source, 35 of the 46 named right without it stay named.
+         */
+        private const val MIN_COS = 0.305f
         private const val FRAME_GAP_MS = 250L
         private const val SPEAK_AFTER_MS = 900L
         private const val HEALTH_EVERY_MS = 60_000L
