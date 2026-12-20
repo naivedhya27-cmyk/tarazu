@@ -63,7 +63,7 @@ class ScaleReader(ctx: Context) : AutoCloseable {
      * One search frame: win (a share of the upright picture) stretched into the whole board, the way the reader learned from whole
      * photos. The box goes round the largest number it sees: its digits at least BIG of the tallest (the read's own rule, so a price
      * scale's rate and total are left out), the surest group of them (like heights, one row, close together), widened by MARGIN of
-     * its size each side, in the upright picture's own 0..1. Null when no digit is seen.
+     * its size each side, in the upright picture's own 0..1. Null when that number does not pass the gate (MIN_DIGITS, MIN_LOW).
      */
     fun find(frame: Bitmap, rotation: Int, win: RectF): Found {
         val t0 = System.nanoTime()
@@ -88,7 +88,7 @@ class ScaleReader(ctx: Context) : AutoCloseable {
                 )
             }
             val g = groups(big).maxByOrNull { grp -> grp.sumOf { it[0].toDouble() } }
-            if (g != null) {
+            if (g != null && g.size >= MIN_DIGITS && g.minOf { it[0] } >= MIN_LOW) {
                 val x1 = g.minOf { it[1] }
                 val y1 = g.minOf { it[2] }
                 val x2 = g.maxOf { it[3] }
@@ -210,6 +210,15 @@ class ScaleReader(ctx: Context) : AutoCloseable {
         const val GROUP_H = 0.6f
         const val GROUP_DY = 0.5f
         const val GROUP_GAP = 0.8f
+
+        /**
+         * When a search frame may call its number a display: at least MIN_DIGITS digits, each scored at least MIN_LOW (gate G3 of six
+         * fixed before any photo was read, results/find_gate.json). Picked on the 135 valid displays and 300 produce photos with no
+         * display: exact 124 against 125 with no gate, produce photos boxed 6 against 191. The 69 test displays and 300 other produce
+         * photos, kept out of the pick: exact 61 against 61, produce photos boxed 12 against 197.
+         */
+        const val MIN_DIGITS = 2
+        const val MIN_LOW = 0.4f
 
         /** The search windows, one a frame (shares of the upright picture): the whole, its top and bottom halves, its four corners. */
         val WINDOWS = arrayOf(

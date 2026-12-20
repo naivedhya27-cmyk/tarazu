@@ -1,0 +1,151 @@
+{
+ "onnx": "D:/iqoo_lane/repo/tarazu/android/app/src/main/assets/sevenseg_reader.onnx",
+ "per_class": 20,
+ "cutoff": 0.78,
+ "gates": [
+  "G0",
+  "G1",
+  "G2",
+  "G3",
+  "G4",
+  "G5"
+ ],
+ "seconds": 99.8,
+ "valid": {
+  "G0": {
+   "displays": 135,
+   "found": 135,
+   "exact": 125,
+   "taken": 119,
+   "taken_wrong": 6,
+   "produce": 300,
+   "produce_boxed": 191,
+   "one_digit_displays": 4,
+   "one_digit_found": 4
+  },
+  "G1": {
+   "displays": 135,
+   "found": 135,
+   "exact": 125,
+   "taken": 121,
+   "taken_wrong": 7,
+   "produce": 300,
+   "produce_boxed": 34,
+   "one_digit_displays": 4,
+   "one_digit_found": 4
+  },
+  "G2": {
+   "displays": 135,
+   "found": 135,
+   "exact": 125,
+   "taken": 121,
+   "taken_wrong": 7,
+   "produce": 300,
+   "produce_boxed": 7,
+   "one_digit_displays": 4,
+   "one_digit_found": 4
+  },
+  "G3": {
+   "displays": 135,
+   "found": 133,
+   "exact": 124,
+   "taken": 120,
+   "taken_wrong": 7,
+   "produce": 300,
+   "produce_boxed": 6,
+   "one_digit_displays": 4,
+   "one_digit_found": 2
+  },
+  "G4": {
+   "displays": 135,
+   "found": 135,
+   "exact": 125,
+   "taken": 121,
+   "taken_wrong": 7,
+   "produce": 300,
+   "produce_boxed": 10,
+   "one_digit_displays": 4,
+   "one_digit_found": 4
+  },
+  "G5": {
+   "displays": 135,
+   "found": 135,
+   "exact": 125,
+   "taken": 119,
+   "taken_wrong": 6,
+   "produce": 300,
+   "produce_boxed": 70,
+   "one_digit_displays": 4,
+   "one_digit_found": 4
+  }
+ },
+ "test": {
+  "G0": {
+   "displays": 69,
+   "found": 69,
+   "exact": 61,
+   "taken": 58,
+   "taken_wrong": 3,
+   "produce": 300,
+   "produce_boxed": 197,
+   "one_digit_displays": 6,
+   "one_digit_found": 6
+  },
+  "G1": {
+   "displays": 69,
+   "found": 69,
+   "exact": 61,
+   "taken": 58,
+   "taken_wrong": 3,
+   "produce": 300,
+   "produce_boxed": 36,
+   "one_digit_displays": 6,
+   "one_digit_found": 6
+  },
+  "G2": {
+   "displays": 69,
+   "found": 68,
+   "exact": 61,
+   "taken": 58,
+   "taken_wrong": 3,
+   "produce": 300,
+   "produce_boxed": 12,
+   "one_digit_displays": 6,
+   "one_digit_found": 5
+  },
+  "G3": {
+   "displays": 69,
+   "found": 68,
+   "exact": 61,
+   "taken": 58,
+   "taken_wrong": 3,
+   "produce": 300,
+   "produce_boxed": 12,
+   "one_digit_displays": 6,
+   "one_digit_found": 5
+  },
+  "G4": {
+   "displays": 69,
+   "found": 68,
+   "exact": 61,
+   "taken": 58,
+   "taken_wrong": 3,
+   "produce": 300,
+   "produce_boxed": 10,
+   "one_digit_displays": 6,
+   "one_digit_found": 5
+  },
+  "G5": {
+   "displays": 69,
+   "found": 68,
+   "exact": 62,
+   "taken": 58,
+   "taken_wrong": 3,
+   "produce": 300,
+   "produce_boxed": 72,
+   "one_digit_displays": 6,
+   "one_digit_found": 5
+  }
+ },
+ "pick": "G3"
+}
