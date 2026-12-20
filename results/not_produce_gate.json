@@ -1,0 +1,401 @@
+{
+  "what": "Tarazu 0.2.6: a camera picture is named only when it also looks like a vegetable at all.",
+  "why_potato": "The produce model has 15 classes and no answer for 'no vegetable', so a picture with none in it is still given one of the 15. The head's bias then decides: Potato's is the largest (2.425; Tomato 1.695), so with nothing to go on Potato scores 0.3586 and Tomato 0.1729. On the 176 photos with no produce, Potato is the top label on 69 and Tomato on 54.",
+  "method": "Class centres: the mean of each class's L2-normalised features on the training photos (MobileNetV3-Large's 1,280 pooled features), normalised again. The ONNX graph gets two nodes after the feature tensor, an L2 normalisation and a product with the 15 centres, giving a second output 'cos'; the 'probs' path is untouched. A frame counts towards a name only when its top score is at least 0.80 and its highest cosine at least the cut-off. Two cut-offs were set on the 3,000 validation photos alone, the cosines that keep 99.5% and 99% of them; both name none of the 176 photos with no produce, and the one keeping 99.5% names more test photos right, so the app takes it, rounded to 0.305.",
+  "model": {
+    "file": "android/app/src/main/assets/produce_mnv3.onnx",
+    "md5": "9da285b70ed680cf2cb85eb915370270",
+    "outputs": [
+      "probs",
+      "cos"
+    ],
+    "feature_tensor": "view_1",
+    "onnx_runtime_checked": "1.30.0",
+    "probs_same_as_0_2_5": true,
+    "probs_compared": 200,
+    "probs_max_abs_diff": 0,
+    "cos_against_pytorch": {
+      "n": 6176,
+      "cos_max_abs_diff": 0.00464,
+      "cos_mean_abs_diff": 0.000392,
+      "top_same": 1
+    }
+  },
+  "cut_off": {
+    "set_on": "validation photos only",
+    "keeps_99_5_percent": 0.30493,
+    "keeps_99_percent": 0.32995,
+    "app_min_cos": 0.305
+  },
+  "photos": {
+    "validation": 3000,
+    "test": 3000,
+    "not_produce": 176,
+    "commons_vegetables": 100,
+    "not_produce_from": "Wikimedia Commons, 8 photos for each of 22 searches: asphalt road, bicycle, brick wall, building facade, car, ceiling fan, concrete wall, dog, human hand, iron gate, laptop computer, metal gate, mobile phone, motorcycle, office chair, plastic bottle, plastic bucket, portrait face, sky clouds, tiled floor, tree trunk, wooden door",
+    "commons_vegetables_from": "Wikimedia Commons, 10 photos for each of 10 classes, labelled by the search that found them, not checked one by one: Cabbage, Carrot, Cauliflower, Pumpkin, Tomato, Cucumber, Bitter_Gourd, Bottle_Gourd, Brinjal, Capsicum"
+  },
+  "gates": [
+    {
+      "gate": "app 0.2.5: p >= 0.80",
+      "test_named_right": 0.9973,
+      "test_named_wrong": 0.0003,
+      "not_produce_named": 0.108,
+      "not_produce_named_potato": 0.0511,
+      "other_named_right": 0.46,
+      "other_named_wrong": 0.16,
+      "other_right_now_kept": 46
+    },
+    {
+      "gate": "p >= 0.80 and cos >= 0.305 (keeps 99.5% of validation)",
+      "test_named_right": 0.989,
+      "test_named_wrong": 0.0003,
+      "not_produce_named": 0,
+      "not_produce_named_potato": 0,
+      "other_named_right": 0.35,
+      "other_named_wrong": 0.08,
+      "other_right_now_kept": 35
+    },
+    {
+      "gate": "p >= 0.80 and cos >= 0.330 (keeps 99% of validation)",
+      "test_named_right": 0.983,
+      "test_named_wrong": 0.0003,
+      "not_produce_named": 0,
+      "not_produce_named_potato": 0,
+      "other_named_right": 0.35,
+      "other_named_wrong": 0.06,
+      "other_right_now_kept": 35
+    }
+  ],
+  "not_produce_named_exact_95_percent_interval": {
+    "app_0_2_5": {
+      "named": 19,
+      "of": 176,
+      "percent": [6.63, 16.34]
+    },
+    "app_0_2_6": {
+      "named": 0,
+      "of": 176,
+      "percent": [0, 2.07]
+    }
+  },
+  "gates_tried_first_pytorch_run": [
+    {
+      "gate": "app now: p >= 0.80",
+      "test_named_right": 0.9973,
+      "test_named_wrong": 0.0003,
+      "not_produce_named": 0.108,
+      "not_produce_named_potato": 0.0511
+    },
+    {
+      "gate": "p >= 0.9646 (keeps 99% of validation)",
+      "test_named_right": 0.9903,
+      "test_named_wrong": 0,
+      "not_produce_named": 0.017,
+      "not_produce_named_potato": 0.0114
+    },
+    {
+      "gate": "cos >= 0.329 (keeps 99% of validation)",
+      "test_named_right": 0.9843,
+      "test_named_wrong": 0.001,
+      "not_produce_named": 0,
+      "not_produce_named_potato": 0
+    },
+    {
+      "gate": "p >= 0.80 and cos >= 0.329",
+      "test_named_right": 0.983,
+      "test_named_wrong": 0.0003,
+      "not_produce_named": 0,
+      "not_produce_named_potato": 0
+    },
+    {
+      "gate": "p >= 0.80 and cos >= 0.305 (keeps 99.5%)",
+      "test_named_right": 0.989,
+      "test_named_wrong": 0.0003,
+      "not_produce_named": 0,
+      "not_produce_named_potato": 0
+    }
+  ],
+  "cos_spread": {
+    "produce_validation": {
+      "min": 0.2487,
+      "q01": 0.33,
+      "q05": 0.4389,
+      "median": 0.7137,
+      "q95": 0.8774,
+      "q99": 0.9089,
+      "max": 0.926
+    },
+    "produce_test": {
+      "min": 0.1762,
+      "q01": 0.3102,
+      "q05": 0.4256,
+      "median": 0.7039,
+      "q95": 0.8735,
+      "q99": 0.9087,
+      "max": 0.9352
+    },
+    "not_produce": {
+      "min": -0.0255,
+      "q01": -0.0074,
+      "q05": 0.0078,
+      "median": 0.0571,
+      "q95": 0.1419,
+      "q99": 0.2321,
+      "max": 0.3029
+    },
+    "produce_other_source": {
+      "min": 0.0215,
+      "q01": 0.0373,
+      "q05": 0.0944,
+      "median": 0.3331,
+      "q95": 0.6959,
+      "q99": 0.7817,
+      "max": 0.783
+    }
+  },
+  "not_produce_top_label": {
+    "Potato": 69,
+    "Tomato": 54,
+    "Broccoli": 12,
+    "Bean": 11,
+    "Pumpkin": 10,
+    "Cauliflower": 5,
+    "Bottle_Gourd": 4,
+    "Carrot": 3,
+    "Capsicum": 3,
+    "Radish": 2,
+    "Bitter_Gourd": 1,
+    "Cucumber": 1,
+    "Brinjal": 1
+  },
+  "not_produce_top_label_at_0_80": {
+    "Potato": 9,
+    "Tomato": 4,
+    "Bean": 3,
+    "Pumpkin": 1,
+    "Radish": 1,
+    "Carrot": 1
+  },
+  "not_produce_top_label_by_search": {
+    "asphalt_road": {
+      "Pumpkin": 4,
+      "Potato": 2,
+      "Broccoli": 2
+    },
+    "bicycle": {
+      "Tomato": 3,
+      "Potato": 3,
+      "Bitter_Gourd": 1
+    },
+    "brick_wall": {
+      "Tomato": 4,
+      "Potato": 4
+    },
+    "building_facade": {
+      "Tomato": 3,
+      "Potato": 3,
+      "Bean": 2
+    },
+    "car": {
+      "Tomato": 4,
+      "Potato": 2,
+      "Broccoli": 1
+    },
+    "ceiling_fan": {
+      "Potato": 6,
+      "Tomato": 2
+    },
+    "concrete_wall": {
+      "Potato": 5,
+      "Broccoli": 2,
+      "Tomato": 1
+    },
+    "dog": {
+      "Potato": 5,
+      "Tomato": 2,
+      "Cauliflower": 1
+    },
+    "human_hand": {
+      "Potato": 3,
+      "Carrot": 2,
+      "Radish": 1
+    },
+    "iron_gate": {
+      "Potato": 6,
+      "Broccoli": 1,
+      "Tomato": 1
+    },
+    "laptop_computer": {
+      "Potato": 3,
+      "Capsicum": 2,
+      "Bean": 2
+    },
+    "metal_gate": {
+      "Tomato": 6,
+      "Potato": 2
+    },
+    "mobile_phone": {
+      "Potato": 4,
+      "Tomato": 1,
+      "Cauliflower": 1
+    },
+    "motorcycle": {
+      "Tomato": 2,
+      "Potato": 2,
+      "Broccoli": 1
+    },
+    "office_chair": {
+      "Tomato": 3,
+      "Potato": 2,
+      "Bottle_Gourd": 2
+    },
+    "plastic_bottle": {
+      "Potato": 4,
+      "Pumpkin": 2,
+      "Tomato": 1
+    },
+    "plastic_bucket": {
+      "Tomato": 3,
+      "Bean": 2,
+      "Potato": 2
+    },
+    "portrait_face": {
+      "Potato": 3,
+      "Pumpkin": 2,
+      "Tomato": 2
+    },
+    "sky_clouds": {
+      "Tomato": 4,
+      "Potato": 2,
+      "Pumpkin": 1
+    },
+    "tiled_floor": {
+      "Tomato": 4,
+      "Pumpkin": 1,
+      "Broccoli": 1
+    },
+    "tree_trunk": {
+      "Tomato": 3,
+      "Bean": 2,
+      "Potato": 2
+    },
+    "wooden_door": {
+      "Tomato": 4,
+      "Potato": 3,
+      "Bottle_Gourd": 1
+    }
+  },
+  "head_bias": {
+    "Potato": 2.425,
+    "Tomato": 1.695,
+    "Cauliflower": 1.034,
+    "Pumpkin": 1.013,
+    "Broccoli": 0.581,
+    "Bean": 0.416,
+    "Carrot": 0.395,
+    "Bottle_Gourd": 0.041,
+    "Radish": -0.086,
+    "Capsicum": -0.119,
+    "Cabbage": -0.587,
+    "Bitter_Gourd": -0.613,
+    "Brinjal": -1.479,
+    "Papaya": -1.694,
+    "Cucumber": -3.021
+  },
+  "scores_from_bias_alone": {
+    "Potato": 0.3586,
+    "Tomato": 0.1729,
+    "Cauliflower": 0.0893,
+    "Pumpkin": 0.0874
+  },
+  "commons_vegetables_named_right_by_0_2_5_dropped_by_0_2_6": [
+    {
+      "photo": "Pumpkin/10.jpg",
+      "p": 0.99859,
+      "cos": 0.13728
+    },
+    {
+      "photo": "Pumpkin/04.jpg",
+      "p": 0.84498,
+      "cos": 0.15875
+    },
+    {
+      "photo": "Carrot/06.jpg",
+      "p": 0.94612,
+      "cos": 0.17391
+    },
+    {
+      "photo": "Cauliflower/04.jpg",
+      "p": 0.92937,
+      "cos": 0.18737
+    },
+    {
+      "photo": "Pumpkin/02.jpg",
+      "p": 0.88237,
+      "cos": 0.21122
+    },
+    {
+      "photo": "Tomato/10.jpg",
+      "p": 0.99275,
+      "cos": 0.21436
+    },
+    {
+      "photo": "Pumpkin/03.jpg",
+      "p": 0.91003,
+      "cos": 0.21637
+    },
+    {
+      "photo": "Bitter_Gourd/04.jpg",
+      "p": 0.99118,
+      "cos": 0.22194
+    },
+    {
+      "photo": "Carrot/02.jpg",
+      "p": 0.99631,
+      "cos": 0.23208
+    },
+    {
+      "photo": "Cabbage/02.jpg",
+      "p": 0.99393,
+      "cos": 0.27452
+    },
+    {
+      "photo": "Carrot/10.jpg",
+      "p": 0.97817,
+      "cos": 0.29916
+    }
+  ],
+  "not_produce_highest_cos": [
+    {
+      "photo": "human_hand/03.jpg",
+      "top": "Carrot",
+      "p": 0.91757,
+      "cos": 0.30286
+    },
+    {
+      "photo": "human_hand/07.jpg",
+      "top": "Cucumber",
+      "p": 0.48684,
+      "cos": 0.28328
+    },
+    {
+      "photo": "brick_wall/03.jpg",
+      "top": "Tomato",
+      "p": 0.90725,
+      "cos": 0.21505
+    },
+    {
+      "photo": "human_hand/02.jpg",
+      "top": "Radish",
+      "p": 0.97051,
+      "cos": 0.2063
+    },
+    {
+      "photo": "brick_wall/01.jpg",
+      "top": "Tomato",
+      "p": 0.81177,
+      "cos": 0.18613
+    }
+  ]
+}
