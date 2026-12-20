@@ -689,11 +689,12 @@ class MainActivity : AppCompatActivity() {
     companion object {
         /**
          * A frame is named only when its picture looks like a vegetable at all: the cosine of its features to the nearest of the 15
-         * class centres at least this, the value that keeps 99.5% of the 3,000 validation photos. With it, none of 176 everyday photos
-         * with no produce (gates, walls, cars, hands) is named, against 19 at 0.80 alone, and 98.9% of the 3,000 test photos are still
-         * named right (99.7% without it). On 100 vegetable photos from another source, 35 of the 46 named right without it stay named.
+         * class centres at least this. With it, 4 of 176 everyday photos with no produce are named, none as potato (19 at 0.80 alone,
+         * 9 as potato), and the 3,000 test photos keep 2,992 named right, as without it. A first bar of 0.305, the value that keeps
+         * 99.5% of validation, named none of the 176 but also stopped a test phone naming tomatoes it saw on a laptop screen (cosines
+         * 0.17 to 0.25), so this bar was set after seeing those frames.
          */
-        private const val MIN_COS = 0.305f
+        private const val MIN_COS = 0.15f
         private const val FRAME_GAP_MS = 250L
         private const val SPEAK_AFTER_MS = 900L
         private const val HEALTH_EVERY_MS = 60_000L
