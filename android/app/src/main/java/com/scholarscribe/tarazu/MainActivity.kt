@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.RectF
 import android.location.Location
 import android.location.LocationManager
@@ -72,6 +73,18 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var reader: ScaleReader? = null
     private val steadyWeight = StableRead(need = 3, minConf = READ_CUTOFF)
     @Volatile private var roiNow = RectF(0.15f, 0.06f, 0.85f, 0.30f)
+    /** True when the vendor drew the box: the read stays in it. Otherwise the reader finds the display itself (autoRead). */
+    @Volatile private var pinned = false
+    /** Set on the main thread when the vendor lets the reader find the display again: the camera thread drops its box. */
+    @Volatile private var refind = false
+    /**
+     * The camera thread's own: the box the reader found (upright picture, 0..1; null while it is looking), the next search window,
+     * the reads since the last search, and the reads in a row with no digits.
+     */
+    private var found: RectF? = null
+    private var searchWin = 0
+    private var sinceSearch = 0
+    private var misses = 0
     @Volatile private var decimals = 3
     private val readerMs = ArrayDeque<Long>()
     private lateinit var voice: Voice
@@ -170,10 +183,24 @@ class MainActivity : AppCompatActivity() {
         preview.scaleType = PreviewView.ScaleType.FIT_CENTER
         roiView = findViewById(R.id.roiView)
         roiNow = Prefs.roi(this)
+        pinned = Prefs.pinned(this)
         decimals = Prefs.decimals(this)
         roiView.roi = roiNow
-        roiView.label = getString(R.string.display_box)
-        roiView.onRoi = { r -> roiNow = RectF(r); Prefs.setRoi(this, r) }
+        roiView.show = pinned
+        roiView.label = getString(if (pinned) R.string.display_yours else R.string.display_looking)
+        roiView.onRoi = { r ->
+            roiNow = RectF(r); pinned = true
+            Prefs.setRoi(this, r); Prefs.setPinned(this, true)
+            roiView.label = getString(R.string.display_yours)
+        }
+        roiView.onTap = {
+            if (pinned) {
+                pinned = false; refind = true
+                Prefs.setPinned(this, false)
+                roiView.show = false
+                roiView.label = getString(R.string.display_looking)
+            }
+        }
         reader = try {
             ScaleReader(this)
         } catch (e: Exception) {
@@ -317,7 +344,11 @@ class MainActivity : AppCompatActivity() {
             val r = m?.classify(bmp, rot)
             val label = r?.let { stable.push(it.label, it.prob, now) }
             val labelSince = stable.since
-            val w = rd?.read(bmp, rot, roiNow)
+            val w = when {
+                rd == null -> null
+                pinned -> rd.read(bmp, rot, roiNow)
+                else -> autoRead(rd, bmp, rot)
+            }
             val digits = w?.let { steadyWeight.push(it.digits, it.conf, now) }
             val readSince = steadyWeight.since
             val work = SystemClock.elapsedRealtime() - now
@@ -332,6 +363,48 @@ class MainActivity : AppCompatActivity() {
         } finally {
             img.close()
         }
+    }
+
+    /**
+     * No box drawn: the reader finds the display itself, anywhere in the picture. With no box yet, each frame searches one window
+     * (the whole picture, then its halves, then its corners) and reads nothing; the first window with a number gives the box, the
+     * largest number's digits widened by 0.25 each side (the drawn box's own geometry). That box is read every frame after, the whole
+     * picture searched again every RESEARCH_EVERY reads (so the box follows the phone), and after LOST_AFTER reads in a row with no
+     * digits the box is dropped. On the 204 held-out shelf displays, no box drawn: 186 exact (a drawn box 191); past the cut-off 177
+     * taken, 9 wrong (a drawn box 186 taken, 8 wrong).
+     */
+    private fun autoRead(rd: ScaleReader, bmp: Bitmap, rot: Int): ScaleReader.Read? {
+        if (refind) {
+            refind = false; found = null; searchWin = 0; misses = 0
+        }
+        val box = found
+        if (box == null || misses >= LOST_AFTER || sinceSearch >= RESEARCH_EVERY) {
+            val lost = box == null || misses >= LOST_AFTER
+            val f = rd.find(bmp, rot, ScaleReader.WINDOWS[if (lost) searchWin else 0])
+            sinceSearch = 0
+            val nb = f.box
+            if (nb != null) {
+                found = nb; searchWin = 0; misses = 0
+                runOnUiThread { showFound(nb) }
+            } else if (lost) {
+                if (box != null) runOnUiThread { showFound(null) }
+                found = null
+                searchWin = (searchWin + 1) % ScaleReader.WINDOWS.size
+            }
+            return null
+        }
+        val w = rd.read(bmp, rot, box)
+        sinceSearch++
+        misses = if (w.digits.isEmpty()) misses + 1 else 0
+        return w
+    }
+
+    /** The box the reader found, shown over the picture (none while it is looking); a box the vendor drew stays as it is. */
+    private fun showFound(box: RectF?) {
+        if (pinned) return
+        if (box != null) roiView.roi = box
+        roiView.show = box != null
+        roiView.label = getString(if (box != null) R.string.display_found else R.string.display_looking)
     }
 
     /**
@@ -622,6 +695,9 @@ class MainActivity : AppCompatActivity() {
          * of the board, the box widened by 0.25): the 10% least sure valid reads refused. 0.2.3's reader: 0.7867 (0.2.2's: 0.7470).
          */
         private const val READ_CUTOFF = 0.78f
+        /** A found box is searched for again every RESEARCH_EVERY reads (about 2 s) and dropped after LOST_AFTER reads with no digits. */
+        private const val RESEARCH_EVERY = 8
+        private const val LOST_AFTER = 4
         private const val MAX_KG = 60.0
         private const val NO_READ_HINT_MS = 2500L
         private const val HOLD_TOL_KG = 0.025

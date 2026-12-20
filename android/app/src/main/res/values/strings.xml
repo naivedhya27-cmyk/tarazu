@@ -34,7 +34,9 @@
     <string name="payment_alerts">Payment alerts</string>
     <string name="model_failed">The produce model did not load (%1$s)</string>
     <string name="speed2_fmt">%1$d ms produce · %2$d ms display</string>
-    <string name="display_box">Scale display (draw a box with one finger)</string>
+    <string name="display_looking">Looking for the scale display</string>
+    <string name="display_found">Scale display (draw a box to change)</string>
+    <string name="display_yours">Your box (one tap: find it by itself)</string>
     <string name="reader_off">Weight, kg (type it)</string>
     <string name="decimals_hint">Digits after the point on your scale (usually 3)</string>
     <string name="check_share">Phone check: send the sales and battery log</string>
